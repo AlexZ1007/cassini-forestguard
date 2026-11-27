@@ -1,0 +1,47 @@
+# All pipeline thresholds [N2]. A run stores a snapshot of this file.
+
+[stage1]                      # P1.x
+TCD_MIN = 30                  # % tree cover density, P1.2
+NDVI_FOREST_MIN = 0.6         # P1.3
+NDVI_DROP = 0.25              # P1.3
+CLOUD_MAX = 0.40              # share of masked forest pixels, P1.4
+SAR_DROP_DB = 3.0             # P1.4
+MIN_AREA_HA = 0.5             # P1.5
+
+[stage2]                      # P2.x
+PERMIT_RADIUS_M = 100         # P2.1 (200 m diameter)
+PERMIT_LOOKBACK_DAYS = 30     # P2.2
+LEGAL_COVERAGE_MIN = 0.5      # P2.4
+
+[stage3]                      # P3.x
+VEHICLE_MARGIN_M = 2000       # P3.1
+HAUL_GRACE_DAYS = 7           # P3.2
+STOP_SPEED_KMH = 3.0          # P3.3
+STOP_MIN_DURATION_MIN = 20    # P3.3
+JOURNEY_HORIZON_DAYS = 5      # P3.4
+TOLL_MATCH_M = 300            # P3.5
+TOLL_MATCH_MIN = 10           # P3.5
+GAP_MAX_MIN = 30              # P3.6
+
+[stage4]                      # P4.x
+DEPOSIT_MATCH_M = 150         # P4.1
+BORDER_MATCH_M = 1000         # P4.1
+HANDOFF_WINDOW_H = 72         # P4.3
+
+[stage5]                      # P5.x
+MAX_HOPS = 4                  # P5.2
+MIN_JOURNEY_CONF = 0.2        # P5.2
+TOP_N_JOURNEYS = 3            # P5.4
+
+[stage5.edge_weights]         # P5.3
+stop_duration = 0.3
+toll_consistency = 0.4
+handoff = 0.3
+
+[stage5.severity_weights]     # P5.5
+area_ha = 0.25
+classification = 0.2
+journey_confidence = 0.25
+border_crossed = 0.15
+tamper_flag = 0.1
+unregistered_deposit = 0.05

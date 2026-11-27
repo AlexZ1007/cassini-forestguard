@@ -1,0 +1,22 @@
+"""FastAPI app. Currently serves mock data from ``fixtures``."""
+
+from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from forestguard import __version__
+
+from .routes import cases, health, layers, runs, vehicles
+
+app = FastAPI(title="ForestGuard API", version=__version__)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+api = APIRouter(prefix="/api")
+for module in (health, cases, layers, vehicles, runs):
+    api.include_router(module.router)
+app.include_router(api)
