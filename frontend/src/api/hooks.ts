@@ -8,5 +8,8 @@ export const useLossLayer = () => useQuery({ queryKey: ['layers', 'loss'], query
 export const useCase = (id: string) =>
   useQuery({ queryKey: ['case', id], queryFn: () => api.case(id) })
 
+export const useJourney = (id: string) =>
+  useQuery({ queryKey: ['case', id, 'journey'], queryFn: () => api.journey(id) })
+
 export const useVehicleTrace = (id: string) =>
   useQuery({ queryKey: ['vehicle', id, 'trace'], queryFn: () => api.vehicleTrace(id) })
