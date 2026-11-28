@@ -8,6 +8,7 @@ the stage 2-4 files in ``run_dir``, so it can be re-run alone after stage 2.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 
@@ -32,6 +33,16 @@ def run_stage(n: int, run_dir: Path, data_dir: Path) -> None:
     STAGES[n](Path(run_dir), Path(data_dir))
 
 
+def write_params(run_dir: Path, aoi: str, before: str, after: str) -> None:
+    """Record the run inputs; stage 1 reads ``before`` / ``after`` (snapshot labels or dates)."""
+    run_dir = Path(run_dir)
+    run_dir.mkdir(parents=True, exist_ok=True)
+    (run_dir / "params.json").write_text(
+        json.dumps({"aoi": aoi, "before": before, "after": after}, indent=2)
+    )
+
+
 def run_pipeline(aoi: str, before: str, after: str, run_dir: Path, data_dir: Path) -> None:
+    write_params(run_dir, aoi, before, after)
     for n in PIPELINE_ORDER:
         run_stage(n, run_dir, data_dir)

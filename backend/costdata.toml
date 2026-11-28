@@ -48,3 +48,9 @@ min_groups = 3                   # ... or fewer distinct group_os (districts)
 seed = 42
 max_area_ha = 2000               # inference: largest polygon accepted
 max_batch = 200
+
+[costmodel.profit]
+# Flat assumptions for POST /costmodel/scan (not per-cell data).
+timber_price_ron_m3 = 330        # standing-timber sale price, RON/m3
+standing_volume_m3_ha = 280      # standing volume per hectare of forest
+harvest_share = 0.25             # share of the standing volume harvested

@@ -33,6 +33,7 @@ LABELS = {
     "volume_per_ha_m3": "Volume per hectare",
     "apv_area_ha": "APV area",
     "extraction_distance_m": "Extraction distance",
+    "haul_km": "Haul distance (km)",
     "skidding_distance_class_m": "Skidding distance class",
     "harvest_year": "Harvest year",
     "ds_code": "Forest directorate",

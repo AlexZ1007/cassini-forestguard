@@ -54,3 +54,19 @@ def load(config_path: Path | None = None) -> tuple[CostModelConfig, cdconfig.Con
 def models_dir() -> Path:
     """Models directory for the API/registry (re-read each call so tests can monkeypatch env)."""
     return load()[0].models_dir
+
+
+PROFIT_DEFAULTS = {
+    "timber_price_ron_m3": 330.0,
+    "standing_volume_m3_ha": 280.0,
+    "harvest_share": 0.25,
+}
+
+
+def profit_assumptions(cd: cdconfig.Config) -> dict[str, float]:
+    """``[costmodel.profit]`` of costdata.toml over the code defaults (flat, not per-cell data)."""
+    raw: dict = {}
+    if cd.source.exists():
+        raw = tomllib.loads(cd.source.read_text(encoding="utf-8")).get("costmodel", {})
+    prof = raw.get("profit", {})
+    return {k: float(prof.get(k, v)) for k, v in PROFIT_DEFAULTS.items()}

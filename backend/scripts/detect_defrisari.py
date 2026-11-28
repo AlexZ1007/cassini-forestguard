@@ -8,7 +8,7 @@ from rasterio.warp import transform as warp_transform
 from scipy import ndimage
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SNAP_DIR = os.path.join(BASE_DIR, "data", "processed", "snapshots")
+SNAP_DIR = os.environ.get("FORESTGUARD_SNAPSHOT_DIR") or os.path.join(BASE_DIR, "data", "snapshots")
 
 NODATA_IN = -9999.0
 INTACT, CANDIDAT, NECUNOSCUT = 0, 1, 255
