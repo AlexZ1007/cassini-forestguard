@@ -1,0 +1,11 @@
+vehicle_id,plate,class,capacity_m3,country
+V001,MM01ABC,log_truck,28,RO
+V002,MM02XYZ,log_truck,32,RO
+V003,CJ03DEF,trailer,20,RO
+V004,B99ZZZ,van,2.5,RO
+V005,UA12345,LOG_TRUCK,30,UA
+V006,XX00,other,,HU
+V007,AA11,spaceship,10,RO
+,BB22,van,3,RO
+V008,CC33,van,-5,RO
+V009,,van,3,RO

@@ -1,4 +1,4 @@
-"""FastAPI app. Currently serves mock data from ``fixtures``."""
+"""FastAPI app. Serves the newest pipeline run (see ``data``), else mock ``fixtures``."""
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware

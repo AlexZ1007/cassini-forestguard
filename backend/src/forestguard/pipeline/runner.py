@@ -1,6 +1,9 @@
 """Orchestrates stages 1..5 for (aoi, t_before, t_after) and writes the run manifest.
 
-Will implement: B2, B3, N2 (stub). Stages are looked up by number so one can run alone.
+Implements B2 (stages run alone or in order); the run manifest (N2) is still to do.
+Every stage takes ``(run_dir, data_dir)``: it reads ``data_dir/curated`` and earlier stages'
+files in ``run_dir`` and writes its own files to ``run_dir``.  Stage 5 (P5.1-P5.6) reads only
+the stage 2-4 files in ``run_dir``, so it can be re-run alone after stage 2.
 """
 
 from __future__ import annotations
@@ -10,7 +13,7 @@ from pathlib import Path
 
 from . import s1_loss, s2_permits, s3_vehicles, s4_stops, s5_journey
 
-STAGES: dict[int, Callable[[Path], None]] = {
+STAGES: dict[int, Callable[[Path, Path], None]] = {
     1: s1_loss.run,
     2: s2_permits.run,
     3: s3_vehicles.run,
@@ -18,13 +21,17 @@ STAGES: dict[int, Callable[[Path], None]] = {
     5: s5_journey.run,
 }
 
+# stages 2-4 are one shared lookup (zone_lookup.lookup_all): running 2 also writes 3 and 4;
+# stage 5 then builds journeys + cases from those files
+PIPELINE_ORDER = (1, 2, 5)
 
-def run_stage(n: int, run_dir: Path) -> None:
+
+def run_stage(n: int, run_dir: Path, data_dir: Path) -> None:
     if n not in STAGES:
         raise ValueError(f"stage must be 1..5, got {n}")
-    STAGES[n](run_dir)
+    STAGES[n](Path(run_dir), Path(data_dir))
 
 
-def run_pipeline(aoi: str, before: str, after: str, run_dir: Path) -> None:
-    for n in sorted(STAGES):
-        run_stage(n, run_dir)
+def run_pipeline(aoi: str, before: str, after: str, run_dir: Path, data_dir: Path) -> None:
+    for n in PIPELINE_ORDER:
+        run_stage(n, run_dir, data_dir)

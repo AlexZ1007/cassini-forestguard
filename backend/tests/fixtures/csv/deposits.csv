@@ -1,0 +1,9 @@
+deposit_id,name,lon,lat,footprint,registered,source,confidence
+D1,Depozit Vișeu,24.430,47.710,"POLYGON((24.429 47.709,24.431 47.709,24.431 47.711,24.429 47.711,24.429 47.709))",true,flypix,0.95
+D2,Depozit Sighet,23.890,47.930,,true,flypix,0.90
+D3,Necunoscut 1,24.200,47.730,,false,flypix,0.70
+D4,Necunoscut 2,25.000,47.000,POLYGON((not valid)),0,flypix,1.70
+D5,Gater,26.000,47.200,,yes,,0.50
+D6,Fara lon,,47.000,,true,flypix,0.50
+,Fara id,24.000,47.000,,true,flypix,0.50
+D8,Registered unclear,24.100,47.100,,maybe,flypix,0.50

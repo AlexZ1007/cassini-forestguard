@@ -61,7 +61,7 @@ export default function CaseDetail() {
                         </td>
                         <td>{v.plate}</td>
                         <td>{v.vehicle_class}</td>
-                        <td>{(v.toll_consistency * 100).toFixed(0)}%</td>
+                        <td>{v.toll_consistency == null ? 'n/a' : `${(v.toll_consistency * 100).toFixed(0)}%`}</td>
                       </tr>
                     ))}
                   </tbody>

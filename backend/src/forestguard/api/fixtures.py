@@ -68,8 +68,9 @@ _ZONES = [
 ]
 
 
-def _zone_feature(zid: str, lon: float, lat: float, ha: float, cls: str, cov: float, method: str,
-                  conf: float) -> Feature:
+def _zone_feature(
+    zid: str, lon: float, lat: float, ha: float, cls: str, cov: float, method: str, conf: float
+) -> Feature:
     return Feature(
         id=zid,
         geometry=_square(lon, lat),
@@ -93,19 +94,40 @@ _ZONE_BY_ID = {f.id: f for f in LOSS_LAYER.features}
 
 _SUMMARIES = [
     CaseSummary(
-        id="case-001", title="Illegal cut near Baia Sprie", classification="illegal",
-        severity=82, area_ha=3.4, detected_at=_t(18, 6), vehicles=2, border_crossed=True,
-        tamper_flag=False, centroid=(23.95, 47.72),
+        id="case-001",
+        title="Illegal cut near Baia Sprie",
+        classification="illegal",
+        severity=82,
+        area_ha=3.4,
+        detected_at=_t(18, 6),
+        vehicles=2,
+        border_crossed=True,
+        tamper_flag=False,
+        centroid=(23.95, 47.72),
     ),
     CaseSummary(
-        id="case-002", title="Partial-permit cut near Sapanta", classification="partial",
-        severity=41, area_ha=1.8, detected_at=_t(18, 6), vehicles=1, border_crossed=False,
-        tamper_flag=False, centroid=(24.22, 47.66),
+        id="case-002",
+        title="Partial-permit cut near Sapanta",
+        classification="partial",
+        severity=41,
+        area_ha=1.8,
+        detected_at=_t(18, 6),
+        vehicles=1,
+        border_crossed=False,
+        tamper_flag=False,
+        centroid=(24.22, 47.66),
     ),
     CaseSummary(
-        id="case-003", title="Illegal cut with tachograph gap", classification="illegal",
-        severity=65, area_ha=2.6, detected_at=_t(18, 6), vehicles=1, border_crossed=False,
-        tamper_flag=True, centroid=(23.62, 47.81),
+        id="case-003",
+        title="Illegal cut with tachograph gap",
+        classification="illegal",
+        severity=65,
+        area_ha=2.6,
+        detected_at=_t(18, 6),
+        vehicles=1,
+        border_crossed=False,
+        tamper_flag=True,
+        centroid=(23.62, 47.81),
     ),
 ]
 _SUMMARY_BY_ID = {c.id: c for c in _SUMMARIES}
@@ -122,14 +144,34 @@ DASHBOARD = Dashboard(
 )
 
 _VEHICLES = {
-    "TR-101": CaseVehicle(vehicle_id="TR-101", plate="MM-21-ABC", vehicle_class="log_truck",
-                          toll_consistency=1.0, tamper_flag=False),
-    "TR-102": CaseVehicle(vehicle_id="TR-102", plate="MM-47-XYZ", vehicle_class="trailer",
-                          toll_consistency=0.8, tamper_flag=False),
-    "TR-201": CaseVehicle(vehicle_id="TR-201", plate="MM-09-KLM", vehicle_class="log_truck",
-                          toll_consistency=0.9, tamper_flag=False),
-    "TR-301": CaseVehicle(vehicle_id="TR-301", plate="MM-33-QRS", vehicle_class="log_truck",
-                          toll_consistency=0.5, tamper_flag=True),
+    "TR-101": CaseVehicle(
+        vehicle_id="TR-101",
+        plate="MM-21-ABC",
+        vehicle_class="log_truck",
+        toll_consistency=1.0,
+        tamper_flag=False,
+    ),
+    "TR-102": CaseVehicle(
+        vehicle_id="TR-102",
+        plate="MM-47-XYZ",
+        vehicle_class="trailer",
+        toll_consistency=0.8,
+        tamper_flag=False,
+    ),
+    "TR-201": CaseVehicle(
+        vehicle_id="TR-201",
+        plate="MM-09-KLM",
+        vehicle_class="log_truck",
+        toll_consistency=0.9,
+        tamper_flag=False,
+    ),
+    "TR-301": CaseVehicle(
+        vehicle_id="TR-301",
+        plate="MM-33-QRS",
+        vehicle_class="log_truck",
+        toll_consistency=0.5,
+        tamper_flag=True,
+    ),
 }
 
 _CASE_VEHICLES = {
@@ -140,18 +182,43 @@ _CASE_VEHICLES = {
 
 _PERMITS = {
     "case-001": [],
-    "case-002": [Permit(permit_id="SUMAL-2026-04412", emitted_at=datetime(2026, 7, 1, tzinfo=UTC),
-                        lon=24.2245, lat=47.6615, volume_m3=120.0)],
+    "case-002": [
+        Permit(
+            permit_id="SUMAL-2026-04412",
+            emitted_at=datetime(2026, 7, 1, tzinfo=UTC),
+            lon=24.2245,
+            lat=47.6615,
+            volume_m3=120.0,
+        )
+    ],
     "case-003": [],
 }
 
 _BREAKDOWN = {
-    "case-001": {"area_ha": 20.0, "classification": 20.0, "journey_confidence": 22.0,
-                 "border_crossed": 15.0, "tamper_flag": 0.0, "unregistered_deposit": 5.0},
-    "case-002": {"area_ha": 10.0, "classification": 10.0, "journey_confidence": 16.0,
-                 "border_crossed": 0.0, "tamper_flag": 0.0, "unregistered_deposit": 5.0},
-    "case-003": {"area_ha": 15.0, "classification": 20.0, "journey_confidence": 20.0,
-                 "border_crossed": 0.0, "tamper_flag": 10.0, "unregistered_deposit": 0.0},
+    "case-001": {
+        "area_ha": 20.0,
+        "classification": 20.0,
+        "journey_confidence": 22.0,
+        "border_crossed": 15.0,
+        "tamper_flag": 0.0,
+        "unregistered_deposit": 5.0,
+    },
+    "case-002": {
+        "area_ha": 10.0,
+        "classification": 10.0,
+        "journey_confidence": 16.0,
+        "border_crossed": 0.0,
+        "tamper_flag": 0.0,
+        "unregistered_deposit": 5.0,
+    },
+    "case-003": {
+        "area_ha": 15.0,
+        "classification": 20.0,
+        "journey_confidence": 20.0,
+        "border_crossed": 0.0,
+        "tamper_flag": 10.0,
+        "unregistered_deposit": 0.0,
+    },
 }
 
 for _b in _BREAKDOWN.values():
@@ -203,10 +270,19 @@ _DEPOSIT_3 = ("deposit-03", "Mock deposit Tisa (unregistered)", 23.86, 47.88)
 _BORDER = ("border-01", "Sighetu Marmatiei (mock)", 23.90, 47.90)
 
 
-def _stop(sid: str, kind: str, name: str, lon: float, lat: float, arr: datetime, mins: int,
-          vehicle: str) -> Stop:
-    return Stop(id=sid, kind=kind, name=name, lon=lon, lat=lat, arrival=arr,
-                departure=arr + timedelta(minutes=mins), vehicle_id=vehicle)
+def _stop(
+    sid: str, kind: str, name: str, lon: float, lat: float, arr: datetime, mins: int, vehicle: str
+) -> Stop:
+    return Stop(
+        id=sid,
+        kind=kind,
+        name=name,
+        lon=lon,
+        lat=lat,
+        arrival=arr,
+        departure=arr + timedelta(minutes=mins),
+        vehicle_id=vehicle,
+    )
 
 
 _STOPS: dict[str, list[Stop]] = {
@@ -229,14 +305,16 @@ _STOPS: dict[str, list[Stop]] = {
 }
 
 _TOLL = {
-    "TR-101": [TollPassage(gantry_id="G-DN18-07", lon=24.00, lat=47.74, ts=_t(19, 6, 12),
-                           matched=True)],
+    "TR-101": [
+        TollPassage(gantry_id="G-DN18-07", lon=24.00, lat=47.74, ts=_t(19, 6, 12), matched=True)
+    ],
     "TR-102": [
         TollPassage(gantry_id="G-DN18-11", lon=24.02, lat=47.83, ts=_t(20, 9, 20), matched=True),
         TollPassage(gantry_id="G-DN18-13", lon=23.95, lat=47.88, ts=_t(20, 10, 5), matched=False),
     ],
-    "TR-201": [TollPassage(gantry_id="G-DN17-02", lon=24.28, lat=47.69, ts=_t(19, 8, 2),
-                           matched=True)],
+    "TR-201": [
+        TollPassage(gantry_id="G-DN17-02", lon=24.28, lat=47.69, ts=_t(19, 8, 2), matched=True)
+    ],
     "TR-301": [
         TollPassage(gantry_id="G-DN18-03", lon=23.70, lat=47.84, ts=_t(19, 7, 15), matched=True),
         TollPassage(gantry_id="G-DN18-04", lon=23.78, lat=47.85, ts=_t(19, 8, 40), matched=False),
@@ -244,10 +322,12 @@ _TOLL = {
 }
 
 _GAPS = {
-    "TR-301": [TraceGap(
-        start=TimedPoint(lon=23.70, lat=47.84, ts=_t(19, 7, 0)),
-        end=TimedPoint(lon=23.78, lat=47.85, ts=_t(19, 9, 0)),
-    )],
+    "TR-301": [
+        TraceGap(
+            start=TimedPoint(lon=23.70, lat=47.84, ts=_t(19, 7, 0)),
+            end=TimedPoint(lon=23.78, lat=47.85, ts=_t(19, 9, 0)),
+        )
+    ],
 }
 
 
@@ -269,8 +349,10 @@ def get_vehicle_trace(vehicle_id: str) -> VehicleTrace | None:
 
 
 _JOURNEY_NODES = {
-    "case-001": [("zone:case-001", "deposit:" + _DEPOSIT_1[0]), ("deposit:" + _DEPOSIT_1[0],
-                                                                  "border:" + _BORDER[0])],
+    "case-001": [
+        ("zone:case-001", "deposit:" + _DEPOSIT_1[0]),
+        ("deposit:" + _DEPOSIT_1[0], "border:" + _BORDER[0]),
+    ],
     "case-002": [("zone:case-002", "deposit:" + _DEPOSIT_2[0])],
     "case-003": [("zone:case-003", "deposit:" + _DEPOSIT_3[0])],
 }
@@ -284,16 +366,40 @@ def get_journey(case_id: str) -> Journey | None:
     stops: list[Stop] = []
     for vid, (frm, to) in zip(vehicles, _JOURNEY_NODES[case_id], strict=True):
         path = _route(vid)
-        legs.append(Leg(vehicle_id=vid, from_node=frm, to_node=to, dep_ts=path[0].ts,
-                        arr_ts=path[-1].ts, confidence=_VEHICLES[vid].toll_consistency * 0.8,
-                        path=path))
+        legs.append(
+            Leg(
+                vehicle_id=vid,
+                from_node=frm,
+                to_node=to,
+                dep_ts=path[0].ts,
+                arr_ts=path[-1].ts,
+                confidence=_VEHICLES[vid].toll_consistency * 0.8,
+                path=path,
+            )
+        )
         stops.extend(_STOPS[vid])
     handoffs = []
     border_events = []
     if case_id == "case-001":
-        handoffs.append(Handoff(deposit_id=_DEPOSIT_1[0], from_vehicle="TR-101",
-                                to_vehicle="TR-102", ts=_t(19, 13), score=0.81))
-        border_events.append(BorderEvent(name=_BORDER[1], lon=_BORDER[2], lat=_BORDER[3],
-                                         ts=_t(20, 11), vehicle_id="TR-102"))
-    return Journey(case_id=case_id, confidence=_JOURNEY_CONF[case_id], legs=legs, stops=stops,
-                   handoffs=handoffs, border_events=border_events)
+        handoffs.append(
+            Handoff(
+                deposit_id=_DEPOSIT_1[0],
+                from_vehicle="TR-101",
+                to_vehicle="TR-102",
+                ts=_t(19, 13),
+                score=0.81,
+            )
+        )
+        border_events.append(
+            BorderEvent(
+                name=_BORDER[1], lon=_BORDER[2], lat=_BORDER[3], ts=_t(20, 11), vehicle_id="TR-102"
+            )
+        )
+    return Journey(
+        case_id=case_id,
+        confidence=_JOURNEY_CONF[case_id],
+        legs=legs,
+        stops=stops,
+        handoffs=handoffs,
+        border_events=border_events,
+    )

@@ -81,6 +81,10 @@ export default function TruckView() {
               ts: p.ts,
               text: `Toll ${p.gantry_id} (${p.matched ? 'matched' : 'UNMATCHED'})`,
             })),
+            ...t.gaps.map((g) => ({
+              ts: g.start.ts,
+              text: `Tachograph gap until ${g.end.ts.replace('T', ' ').slice(11, 16)}`,
+            })),
           ].sort((a, b) => a.ts.localeCompare(b.ts))
           return (
             <>
@@ -88,7 +92,8 @@ export default function TruckView() {
                 Vehicle {t.vehicle_id} <small>{t.plate}</small>
               </h1>
               <p>
-                {t.vehicle_class} · toll consistency {(t.toll_consistency * 100).toFixed(0)}% ·{' '}
+                {t.vehicle_class} · toll consistency{' '}
+                {t.toll_consistency == null ? 'n/a' : `${(t.toll_consistency * 100).toFixed(0)}%`} ·{' '}
                 {t.tamper_flag ? <span className="tag">tamper flag</span> : 'no tamper flag'}
               </p>
               <div className="split">
@@ -105,12 +110,6 @@ export default function TruckView() {
                       <tr key={e.ts + e.text}>
                         <td>{e.ts.replace('T', ' ').slice(0, 16)}</td>
                         <td>{e.text}</td>
-                      </tr>
-                    ))}
-                    {t.gaps.map((g) => (
-                      <tr key={g.start.ts}>
-                        <td>{g.start.ts.replace('T', ' ').slice(0, 16)}</td>
-                        <td>Tachograph gap until {g.end.ts.replace('T', ' ').slice(11, 16)}</td>
                       </tr>
                     ))}
                   </tbody>

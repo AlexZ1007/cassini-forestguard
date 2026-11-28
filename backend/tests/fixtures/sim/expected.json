@@ -1,0 +1,247 @@
+{
+  "window": {
+    "t_after": "2025-06-15T00:00:00",
+    "t_before": "2025-06-01T00:00:00"
+  },
+  "zones": {
+    "LA-001": {
+      "border_events": [
+        {
+          "crossing_id": "C-01",
+          "direction": "exit",
+          "vehicle_id": "V-A2"
+        }
+      ],
+      "candidates": {
+        "V-A1": {
+          "deposit_stops": [
+            {
+              "deposit_id": "D-001",
+              "registered": true
+            }
+          ],
+          "handoffs": [
+            "V-A2",
+            "V-A3"
+          ],
+          "n_gaps": 0,
+          "stop_kinds": [
+            "other",
+            "deposit",
+            "other"
+          ],
+          "tamper_flag": false,
+          "toll_consistency": 1.0
+        }
+      },
+      "case": {
+        "factors": [
+          "area_ha",
+          "classification",
+          "journey_confidence",
+          "border_crossed"
+        ],
+        "journey_nodes": [
+          "zone:LA-001",
+          "deposit:D-001",
+          "border:C-01"
+        ],
+        "journey_vehicles": [
+          "V-A1",
+          "V-A2"
+        ]
+      },
+      "classification": "illegal",
+      "coverage_range": [
+        0.0,
+        0.0
+      ],
+      "hops": {
+        "V-A2": {
+          "border_crossing_ids": [
+            "C-01"
+          ],
+          "from_deposit_id": "D-001",
+          "hop": 1,
+          "stop_kinds": [
+            "deposit",
+            "border",
+            "other"
+          ],
+          "tamper_flag": false,
+          "toll_consistency": 1.0
+        },
+        "V-A3": {
+          "border_crossing_ids": [],
+          "from_deposit_id": "D-001",
+          "hop": 1,
+          "stop_kinds": [
+            "deposit",
+            "other"
+          ],
+          "tamper_flag": false,
+          "toll_consistency": null
+        }
+      },
+      "not_candidates": [
+        "V-A2",
+        "V-A3",
+        "V-A4",
+        "V-A5",
+        "V-D1"
+      ],
+      "not_handoffs": [
+        "V-A1",
+        "V-A4",
+        "V-A5"
+      ],
+      "permit_ids": [],
+      "scenario": "D-S3(a)"
+    },
+    "LA-002": {
+      "border_events": [],
+      "candidates": {
+        "V-B1": {
+          "deposit_stops": [
+            {
+              "deposit_id": "D-002",
+              "registered": false
+            }
+          ],
+          "handoffs": [],
+          "n_gaps": 0,
+          "stop_kinds": [
+            "other",
+            "deposit",
+            "other"
+          ],
+          "tamper_flag": false,
+          "toll_consistency": null
+        }
+      },
+      "case": {
+        "factors": [
+          "area_ha",
+          "classification",
+          "journey_confidence",
+          "unregistered_deposit"
+        ],
+        "journey_nodes": [
+          "zone:LA-002",
+          "deposit:D-002"
+        ],
+        "journey_vehicles": [
+          "V-B1"
+        ]
+      },
+      "classification": "partial",
+      "coverage_range": [
+        0.15,
+        0.45
+      ],
+      "hops": {},
+      "not_candidates": [
+        "V-B2"
+      ],
+      "not_handoffs": [
+        "V-B2"
+      ],
+      "permit_ids": [
+        "P-B1"
+      ],
+      "scenario": "D-S3(b)"
+    },
+    "LA-003": {
+      "border_events": [],
+      "candidates": {
+        "V-C1": {
+          "deposit_stops": [
+            {
+              "deposit_id": "D-003",
+              "registered": true
+            }
+          ],
+          "handoffs": [],
+          "n_gaps": 1,
+          "stop_kinds": [
+            "other",
+            "deposit"
+          ],
+          "tamper_flag": true,
+          "toll_consistency": 0.5
+        }
+      },
+      "case": {
+        "factors": [
+          "area_ha",
+          "classification",
+          "journey_confidence",
+          "tamper_flag"
+        ],
+        "journey_nodes": [
+          "zone:LA-003",
+          "deposit:D-003"
+        ],
+        "journey_vehicles": [
+          "V-C1"
+        ]
+      },
+      "classification": "illegal",
+      "coverage_range": [
+        0.0,
+        0.0
+      ],
+      "hops": {},
+      "not_candidates": [
+        "V-C2"
+      ],
+      "not_handoffs": [],
+      "permit_ids": [],
+      "scenario": "D-S3(c)"
+    },
+    "LA-004": {
+      "border_events": [],
+      "candidates": {},
+      "case": null,
+      "classification": "legal",
+      "coverage_range": [
+        0.99,
+        1.0
+      ],
+      "hops": {},
+      "not_candidates": [
+        "V-D1"
+      ],
+      "not_handoffs": [],
+      "permit_ids": [
+        "P-D1"
+      ],
+      "scenario": "legal"
+    },
+    "LA-005": {
+      "border_events": [],
+      "candidates": {},
+      "case": {
+        "factors": [
+          "area_ha",
+          "classification"
+        ],
+        "journey_nodes": null,
+        "journey_vehicles": []
+      },
+      "classification": "illegal",
+      "coverage_range": [
+        0.0,
+        0.0
+      ],
+      "hops": {},
+      "not_candidates": [
+        "V-E1",
+        "V-E2"
+      ],
+      "not_handoffs": [],
+      "permit_ids": [],
+      "scenario": "quiet"
+    }
+  }
+}

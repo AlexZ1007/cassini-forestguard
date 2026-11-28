@@ -1,70 +1,100 @@
-"""In-memory runs. Status is simulated: each stage finishes STAGE_SECONDS after the previous."""
+"""Pipeline runs [B3]: ``POST /api/runs`` starts the pipeline in a background task.
+
+Each run writes to ``<data_dir>/runs/<run_id>``.  Stages 2-4 are one shared lookup, so they
+finish together.  Stage 1 (Copernicus) is not implemented yet: use ``aoi="simulated"`` to run
+on simulated inputs, which are written inside the run folder (``sim_data/``) so they never
+overwrite the curated data.  Run status is kept in memory.
+"""
 
 from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException
 
+from ...pipeline.runner import run_stage
+from ...pipeline.simulated import simulate
+from ..data import data_dir, runs_dir
 from ..schemas import RunRequest, RunStatus, StageStatus
 
 router = APIRouter(prefix="/runs", tags=["runs"])
 
 STAGE_NAMES = ["Detect loss", "Permit check", "Find vehicles", "Map stops", "Journey + cases"]
-STAGE_SECONDS = 1.0
+SIMULATED_AOI = "simulated"
 
-_RUNS: dict[str, tuple[RunRequest, datetime]] = {}
+_RUNS: dict[str, RunStatus] = {}
 
 
-def _status(run_id: str, req: RunRequest, created: datetime) -> RunStatus:
-    elapsed = (datetime.now(UTC) - created).total_seconds()
-    wanted = set(req.stages) if req.stages else set(range(1, 6))
-    stages = []
-    for i, name in enumerate(STAGE_NAMES, start=1):
-        if i not in wanted:
-            status = "pending"
-        elif elapsed >= i * STAGE_SECONDS:
-            status = "done"
-        elif elapsed >= (i - 1) * STAGE_SECONDS:
-            status = "running"
+def _set(run: RunStatus, stages: list[int], status: str, error: str | None = None) -> None:
+    for s in run.stages:
+        if s.stage in stages:
+            s.status = status  # type: ignore[assignment]
+            s.error = error
+
+
+def _execute(run: RunStatus, wanted: set[int]) -> None:
+    run_dir = runs_dir() / run.id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    curated_root: Path = data_dir()
+    steps: list[tuple[list[int], object]] = []
+    if 1 in wanted:
+        if run.aoi == SIMULATED_AOI:
+            curated_root = run_dir / "sim_data"
+            steps.append(([1], lambda: simulate(curated_root, run_dir)))
         else:
-            status = "pending"
-        stages.append(StageStatus(stage=i, name=name, status=status))
-    active = [s.status for s in stages if s.stage in wanted]
-    if all(s == "done" for s in active):
-        overall = "done"
-    elif all(s == "pending" for s in active):
-        overall = "queued"
-    else:
-        overall = "running"
-    return RunStatus(
-        id=run_id,
-        aoi=req.aoi,
-        before=req.before,
-        after=req.after,
-        status=overall,
-        created_at=created,
-        stages=stages,
-    )
+            steps.append(([1], lambda: run_stage(1, run_dir, curated_root)))
+    elif run.aoi == SIMULATED_AOI:
+        curated_root = run_dir / "sim_data"
+    lookup = sorted(wanted & {2, 3, 4})
+    if lookup:
+        steps.append((lookup, lambda: run_stage(2, run_dir, curated_root)))
+    if 5 in wanted:
+        steps.append(([5], lambda: run_stage(5, run_dir, curated_root)))
+
+    run.status = "running"
+    for stages, fn in steps:
+        _set(run, stages, "running")
+        try:
+            fn()  # type: ignore[operator]
+        except Exception as e:  # noqa: BLE001 - reported in the run status
+            _set(run, stages, "failed", f"{type(e).__name__}: {e}")
+            run.status = "failed"
+            return
+        _set(run, stages, "done")
+    run.status = "done"
 
 
 @router.post("", response_model=RunStatus, status_code=201)
-def create_run(req: RunRequest) -> RunStatus:
-    run_id = uuid.uuid4().hex[:8]
-    created = datetime.now(UTC)
-    _RUNS[run_id] = (req, created)
-    return _status(run_id, req, created)
+def create_run(req: RunRequest, background: BackgroundTasks) -> RunStatus:
+    wanted = set(req.stages) if req.stages else set(range(1, 6))
+    if not wanted <= set(range(1, 6)):
+        raise HTTPException(status_code=422, detail="stages must be within 1..5")
+    run = RunStatus(
+        id=datetime.now(UTC).strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6],
+        aoi=req.aoi,
+        before=req.before,
+        after=req.after,
+        status="queued",
+        created_at=datetime.now(UTC),
+        stages=[
+            StageStatus(stage=i, name=n, status="pending")
+            for i, n in enumerate(STAGE_NAMES, start=1)
+        ],
+    )
+    _RUNS[run.id] = run
+    background.add_task(_execute, run, wanted)
+    return run.model_copy(deep=True)
 
 
 @router.get("", response_model=list[RunStatus])
 def list_runs() -> list[RunStatus]:
-    return [_status(rid, req, created) for rid, (req, created) in _RUNS.items()]
+    return list(_RUNS.values())
 
 
 @router.get("/{run_id}", response_model=RunStatus)
 def get_run(run_id: str) -> RunStatus:
     if run_id not in _RUNS:
         raise HTTPException(status_code=404, detail=f"run {run_id} not found")
-    req, created = _RUNS[run_id]
-    return _status(run_id, req, created)
+    return _RUNS[run_id]

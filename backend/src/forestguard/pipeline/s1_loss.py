@@ -8,5 +8,5 @@ from __future__ import annotations
 from pathlib import Path
 
 
-def run(run_dir: Path) -> None:
+def run(run_dir: Path, data_dir: Path) -> None:
     raise NotImplementedError("Stage 1 is not implemented yet (P1.1-P1.7)")

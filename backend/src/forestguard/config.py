@@ -39,7 +39,10 @@ class Stage3(BaseModel):
 class Stage4(BaseModel):
     DEPOSIT_MATCH_M: float = 150
     BORDER_MATCH_M: float = 1000
+    BORDER_NAME_SEARCH_M: float = 25000
     HANDOFF_WINDOW_H: int = 72
+    HANDOFF_DECAY_H: float = 24.0
+    class_weights: dict[str, float] = {"log_truck": 1.0, "trailer": 0.8, "van": 0.3, "other": 0.1}
 
 
 class EdgeWeights(BaseModel):
@@ -61,8 +64,12 @@ class Stage5(BaseModel):
     MAX_HOPS: int = 4
     MIN_JOURNEY_CONF: float = 0.2
     TOP_N_JOURNEYS: int = 3
+    STOP_DURATION_FULL_MIN: float = 120
+    TOLL_CONSISTENCY_MISSING: float = 0.5
+    SEVERITY_AREA_HA_CAP: float = 10.0
     edge_weights: EdgeWeights = EdgeWeights()
     severity_weights: SeverityWeights = SeverityWeights()
+    classification_scores: dict[str, float] = {"illegal": 1.0, "partial": 0.5}
 
 
 class Settings(BaseModel):
