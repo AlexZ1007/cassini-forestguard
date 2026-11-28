@@ -1,0 +1,251 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{fontspec}
+\usepackage[english]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{titlesec}
+\usepackage{setspace}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+
+\setstretch{1.08}
+\setlength{\parskip}{0.6em plus 0.1em}
+\setlength{\parindent}{0pt}
+\emergencystretch=3em
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\setlist[itemize]{leftmargin=1.6em,itemsep=0.25em,topsep=0.2em,parsep=0pt}
+
+\titlespacing*{\section}{0pt}{1.6em plus 0.3em}{0.8em}
+\titlespacing*{\subsection}{0pt}{1.2em plus 0.2em}{0.5em}
+\titlespacing*{\subsubsection}{0pt}{1em plus 0.2em}{0.4em}
+\titleformat{\section}{\Large\bfseries}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\itshape}{\thesubsubsection}{0.6em}{}
+
+\hypersetup{
+  pdftitle={ForestGuard: A Multi-Source Geospatial Methodology for Detecting Illegal Logging and Assessing Forest Economic Potential},
+  pdfauthor={Bucur Andrei Alexandru, Grecioiu Elena Teodora, Saceanu Mario-Alexandru, Zamfir Alexandru Nicolae}
+}
+
+\title{\textbf{ForestGuard: A Multi-Source Geospatial Methodology for Detecting Illegal Logging and Assessing Forest Economic Potential}}
+\author{%
+  \begin{tabular}[t]{@{}c@{\hspace{3em}}c@{}}
+    Bucur Andrei Alexandru & Grecioiu Elena Teodora \\[0.3em]
+    Saceanu Mario-Alexandru & Zamfir Alexandru Nicolae
+  \end{tabular}}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{center}
+  {\large\bfseries Abstract}
+\end{center}
+\vspace{-0.4em}
+{\small\setlength{\leftskip}{1.2cm}\setlength{\rightskip}{1.2cm}\setlength{\parindent}{0pt}\setlength{\parskip}{0.5em}
+Illegal logging creates environmental, economic, and security-related risks, particularly in border regions where illegally harvested timber can be rapidly transported across national boundaries. ForestGuard is a geospatial decision-support platform designed to identify suspected illegal forest loss, reconstruct probable timber transportation chains, and assess the economic potential of forest areas. The system combines satellite imagery, forestry permits, vehicle movement data, toll records, wood-deposit locations, terrain data, road-network information, and machine-learning methods.
+
+The proposed methodology is organised into two integrated modules. Module~A detects forest-loss areas, checks their association with legal permits, identifies vehicles that may have visited the affected locations, detects stops at deposits or border crossings, and reconstructs possible timber journeys as graph-based cases. Module~B evaluates the economic potential of forest zones using environmental, accessibility, market, legal-risk, and terrain-related variables. The platform uses Python, FastAPI, DuckDB, GeoParquet, Cloud-Optimised GeoTIFF files, React, MapLibre~GL, and deck.gl.
+
+ForestGuard is designed as an on-demand, reproducible, and explainable system. Its current repository includes a functional project structure, mock cases, synthetic vehicle data generation, and specifications for the complete analytical pipeline. The methodology can support authorities, researchers, and forest-management stakeholders by prioritising locations that require investigation and by visualising the relationship between forest loss, transport activity, deposits, and border crossings.
+
+\textbf{Keywords:} illegal logging, remote sensing, Copernicus, GIS, timber trafficking, machine learning, forest monitoring, spatial analysis.
+\par}
+
+
+\bigskip
+
+%---------------------------------------------------------------
+\section{Introduction}
+
+Illegal logging remains a major challenge for environmental protection, biodiversity conservation, and sustainable forest management, including in Romanian forests and protected areas~\cite{knorn2012}. Detecting unauthorised harvesting is difficult because the evidence is distributed across multiple data sources. Satellite imagery may reveal a forest-cover change~\cite{hansen2013}, but it cannot independently determine whether the activity was legal. Permit records can indicate authorised harvesting, but they do not necessarily reveal how harvested timber was transported. Vehicle movement and toll data can provide mobility evidence, while deposit locations and border crossings can indicate possible routes through which timber leaves a region.
+
+ForestGuard addresses this challenge by integrating heterogeneous geospatial and administrative data into a single analytical workflow. The project focuses on a Romanian border county, such as Maramureș or Suceava, and aims to reconstruct the potential path of timber from the suspected cut area to deposits, other vehicles, and border crossings.
+
+The platform has two interconnected purposes. First, it identifies and prioritises suspected illegal logging and timber-trafficking cases. Second, it estimates the economic potential of forest zones by combining natural-resource characteristics with terrain, accessibility, market, legal-risk, and conservation constraints. The two modules support each other: illegal-logging activity becomes a risk variable in the economic model, while economically valuable forest zones can be prioritised for monitoring and protection.
+
+%---------------------------------------------------------------
+\section{Methodology}
+
+\subsection{System architecture}
+
+ForestGuard follows a modular architecture consisting of a geospatial data layer, an analytical backend, an API layer, and an interactive web interface. The backend is implemented in Python~3.12 using FastAPI. Spatial processing uses DuckDB~\cite{raasveldt2019} with the spatial extension, GeoParquet datasets, and Cloud-Optimised GeoTIFF raster files. The user interface is implemented with React, TypeScript, Vite, MapLibre~GL, and deck.gl.
+
+The system is designed for on-demand execution rather than continuous streaming. A user selects an area of interest and a temporal interval, after which the backend executes the relevant analytical stages. Each stage produces intermediate files and a run manifest containing the configuration, input period, status, and processing results. This approach improves reproducibility because the same input data, parameters, and random seed can produce the same outputs.
+
+\subsection{Data sources}
+
+ForestGuard integrates both real and synthetic datasets.
+
+Real geospatial data include Sentinel-2 Level-2A optical imagery~\cite{drusch2012}, Sentinel-1 SAR imagery, Copernicus Land Monitoring Service Tree Cover Density data, Copernicus DEM elevation data~\cite{copdem}, OpenStreetMap road and border-crossing data, SUMAL forestry permits, protected-area boundaries, and available information about timber-processing facilities.
+
+Synthetic datasets are used where real vehicle telemetry cannot be processed for privacy or availability reasons. These include tachograph records, toll-passage records, vehicle registries, and controlled timber-transport scenarios. Synthetic data are generated with a fixed seed to ensure repeatability.
+
+The data are converted from CSV or source raster formats into efficient analytical formats. Tabular and vector data are stored as Parquet or GeoParquet, while satellite products are stored as GeoTIFF files. This design allows fast spatial and temporal filtering and reduces the need for a conventional database server.
+
+\subsection{Module A: Illegal logging and timber-journey reconstruction}
+
+Module~A consists of five sequential analytical stages.
+
+\subsubsection*{Stage 1: Forest-loss detection}
+
+Forest-loss detection compares satellite observations collected before and after a selected period. The primary method uses the Normalized Difference Vegetation Index~\cite{rouse1974}:
+\begin{equation}
+  \mathrm{NDVI} = \frac{B08 - B04}{B08 + B04}
+\end{equation}
+where $B08$ is the near-infrared Sentinel-2 band and $B04$ is the red band. A pixel is considered a possible forest-loss pixel when it had a sufficiently high initial vegetation index and a significant negative NDVI change.
+
+Cloud, shadow, and snow pixels are excluded using Sentinel-2 Scene Classification Layer information. If cloud cover is excessive or the analysis occurs during winter months, the system uses Sentinel-1 SAR backscatter as an alternative source~\cite{reiche2018}. Forest-loss candidates are cleaned through morphological operations, transformed into polygons, and filtered according to a minimum area threshold.
+
+Each detected loss area stores its geometry, area, observation dates, detection method, vegetation or radar change, and confidence value.
+
+\subsubsection*{Stage 2: Permit coverage analysis}
+
+Detected forest-loss polygons are compared with SUMAL permit locations. Permit points are buffered spatially, and the overlap between each loss area and nearby permit buffers is calculated. The permit-coverage ratio is defined as:
+\begin{equation}
+  \mathrm{Coverage} = \frac{\mathrm{Area}\left(\mathrm{loss} \cap \mathrm{permit\ buffers}\right)}{\mathrm{Area}\left(\mathrm{loss}\right)}
+\end{equation}
+Areas with no permit coverage are classified as suspected illegal cuts. Areas with partial coverage are treated as suspicious and retained for further analysis, while sufficiently covered areas are classified as likely legal. This stage prevents the system from treating every detected vegetation change as illegal activity.
+
+\subsubsection*{Stage 3: Candidate-vehicle identification}
+
+For each suspected loss area, ForestGuard searches synthetic tachograph records for vehicles that remained stationary near the area during the relevant time interval. A stop is identified when vehicle speed remains below a predefined threshold for a minimum duration.
+
+Candidate vehicle routes are reconstructed from their GPS records. Toll records are then used to assess route consistency. A vehicle route is considered more reliable when toll passages match nearby GPS positions within spatial and temporal tolerances. Missing tachograph segments or unmatched toll events are retained as evidence and may generate a tamper flag rather than being discarded.
+
+\subsubsection*{Stage 4: Stop classification and hand-off detection}
+
+Vehicle stops are spatially compared with known wood-deposit locations and border crossings. Stops near deposits are classified as potential timber-storage events, while stops or route intersections close to national borders are classified as possible border-crossing events.
+
+The system also investigates possible hand-offs. When one vehicle arrives at a deposit, ForestGuard searches for other vehicles that leave the same location within a configurable time window. The hand-off score decreases as the interval between arrival and departure increases and is adjusted according to vehicle type.
+
+\subsubsection*{Stage 5: Timber-journey graph construction}
+
+The final stage represents the evidence as a directed graph. Nodes represent risk zones, deposits, and border crossings. Edges represent vehicle movements between these nodes. Each edge stores the vehicle identifier, timestamps, route geometry, and confidence.
+
+The algorithm searches for temporally valid paths from a suspected cut area toward deposits and borders. Journey confidence is calculated from evidence such as the duration of the vehicle stop, toll-data consistency, and hand-off probability. A severity score is assigned to every case using factors including forest-loss area, permit classification, route confidence, border involvement, unregistered deposits, and telemetry inconsistencies.
+
+\subsection{Module B: Forest economic-potential assessment}
+
+Module~B estimates the expected annual net economic value of forest zones. The area of interest is divided into grid cells, normally $500 \times 500$~m. Cells with insufficient forest cover are excluded.
+
+The model combines the following feature groups:
+\begin{itemize}[nosep]
+  \item forest structure, including tree-cover density, forest share, leaf type, canopy characteristics, and NDVI trends;
+  \item terrain variables, including elevation, slope, aspect, and ruggedness;
+  \item accessibility indicators, including distance to roads, deposits, processing facilities, and border crossings;
+  \item market variables, including timber prices, species composition, and local harvest activity;
+  \item legal and environmental constraints, including protected-area coverage;
+  \item illegal-logging risk indicators generated by Module~A.
+\end{itemize}
+
+The prediction target is annual net timber value, expressed in EUR per hectare per year. The intended model class is gradient-boosted decision trees, using LightGBM~\cite{ke2017} where available or a scikit-learn fallback. Separate models are trained for the P10, P50, and P90 quantiles, allowing the system to express prediction uncertainty.
+
+Spatial block cross-validation~\cite{roberts2017} is used instead of random splitting. This method ensures that nearby samples do not appear in both training and validation subsets, reducing the risk of overly optimistic performance estimates caused by spatial autocorrelation. The evaluation includes the coefficient of determination, mean absolute error, root mean square error, prediction-interval coverage, and comparison with a baseline model.
+
+\subsection{Explainability, reproducibility, and privacy}
+
+ForestGuard is designed to preserve traceability. Each analytical run records the input area, time interval, configuration values, generated outputs, and stage-level status. Each suspected case can be traced back to its loss polygon, relevant permits, candidate vehicles, stops, toll checks, and journey graph.
+
+Economic-potential predictions include feature importance and SHAP-based drivers~\cite{lundberg2017}, allowing users to understand why a specific area received a high or low score. The system also flags predictions outside the training-data distribution and areas affected by protected-area constraints.
+
+The project avoids using personal vehicle and driver information in the analytical telemetry layer. Synthetic identifiers are used for tachograph and toll data, while sensitive fields from real permit data should be pseudonymised during import.
+
+%---------------------------------------------------------------
+\section{Analyses}
+
+The main analytical output of Module~A is a ranked list of suspected illegal-logging cases. Each case contains a suspected forest-loss area, permit-coverage status, possible vehicles, route evidence, deposit interactions, possible hand-offs, border events, and a severity score. The dashboard is designed to display the cases on an interactive map, allowing users to filter by severity, classification, time interval, and geographic location.
+
+The system also supports a visual journey replay. This presentation begins with satellite-based forest-loss detection, continues with permit classification, and then animates vehicle movements, stops, deposits, and border crossings. The replay improves the interpretability of complex evidence chains for non-technical users.
+
+Module~B produces a forest-value map with expected net value, uncertainty intervals, risk-adjusted scores, and explanatory drivers for each analysed cell. Forest zones can be compared according to their estimated economic potential, harvestable area, environmental constraints, distance to infrastructure, and suspected illegal-logging risk.
+
+The proposed validation strategy includes controlled synthetic scenarios. These scenarios represent known situations such as an illegal cut followed by transport to a deposit and then to a border, a partially permitted cut linked to an unregistered deposit, and a route with a tachograph gap detectable through toll data. Such scenarios enable acceptance testing before large-scale deployment with operational data.
+
+At the present development stage, the repository documents mock cases and synthetic scenarios for the alert pipeline. Therefore, the system should be interpreted as a decision-support prototype rather than as a validated enforcement instrument. Real-world performance must be evaluated through field verification, legal permit audits, expert review, and comparison with confirmed illegal-logging events.
+
+%---------------------------------------------------------------
+\section{Conclusions}
+
+ForestGuard proposes an integrated methodology for identifying suspected illegal logging and reconstructing potential timber-trafficking journeys. Its main contribution is the combination of satellite-based forest-loss detection, permit verification, mobility analysis, deposit matching, border-event detection, and graph-based journey reconstruction within a single reproducible geospatial workflow.
+
+The platform also extends beyond detection by estimating forest economic potential. This second component can help stakeholders compare forest zones while taking terrain, accessibility, market conditions, protected areas, and illegal-logging risk into account.
+
+The methodology is appropriate for pilot studies in Romanian border regions and can be extended to other areas where satellite imagery, forestry permits, transport evidence, and spatial infrastructure data are available. Future work should focus on validating the detection thresholds with confirmed field cases, integrating real-time or higher-quality transport data where legally permitted, expanding the training dataset for the economic model, and measuring end-to-end performance on realistic operational workloads.
+
+
+\bigskip
+\noindent\textbf{Repository analysed:} \url{https://github.com/AlexZ1007/cassini-forestguard}
+
+%---------------------------------------------------------------
+\clearpage
+\begin{thebibliography}{10}
+\small
+\setlength{\itemsep}{0.35em}
+
+\bibitem{drusch2012}
+M.~Drusch, U.~Del~Bello, S.~Carlier, O.~Colin, V.~Fernandez, F.~Gascon, B.~Hoersch, C.~Isola, P.~Laberinti, P.~Martimort, A.~Meygret, F.~Spoto, O.~Sy, F.~Marchese, and P.~Bargellini.
+\newblock Sentinel-2: ESA’s optical high-resolution mission for GMES operational services.
+\newblock \emph{Remote Sensing of Environment}, 120:25--36, 2012.
+\newblock \href{https://doi.org/10.1016/j.rse.2011.11.026}{doi:10.1016/j.rse.2011.11.026}.
+
+\bibitem{copdem}
+European Space Agency and Airbus Defence and Space.
+\newblock Copernicus DEM -- Global and European Digital Elevation Model (COP-DEM).
+\newblock Dataset provided under Copernicus by the European Union and ESA.
+\newblock \href{https://doi.org/10.5270/ESA-c5d3d65}{doi:10.5270/ESA-c5d3d65}.
+
+\bibitem{hansen2013}
+M.~C. Hansen, P.~V. Potapov, R.~Moore, M.~Hancher, S.~A. Turubanova, A.~Tyukavina, D.~Thau, S.~V. Stehman, S.~J. Goetz, T.~R. Loveland, A.~Kommareddy, A.~Egorov, L.~Chini, C.~O. Justice, and J.~R.~G. Townshend.
+\newblock High-resolution global maps of 21st-century forest cover change.
+\newblock \emph{Science}, 342(6160):850--853, 2013.
+\newblock \href{https://doi.org/10.1126/science.1244693}{doi:10.1126/science.1244693}.
+
+\bibitem{ke2017}
+G.~Ke, Q.~Meng, T.~Finley, T.~Wang, W.~Chen, W.~Ma, Q.~Ye, and T.-Y. Liu.
+\newblock LightGBM: A highly efficient gradient boosting decision tree.
+\newblock In \emph{Advances in Neural Information Processing Systems 30 (NIPS 2017)}, pages 3146--3154, 2017.
+
+\bibitem{knorn2012}
+J.~Knorn, T.~Kuemmerle, V.~C. Radeloff, A.~Szabo, M.~Mindrescu, W.~S. Keeton, I.~Abrudan, P.~Griffiths, V.~Gancz, and P.~Hostert.
+\newblock Forest restitution and protected area effectiveness in post-socialist Romania.
+\newblock \emph{Biological Conservation}, 146(1):204--212, 2012.
+\newblock \href{https://doi.org/10.1016/j.biocon.2011.12.020}{doi:10.1016/j.biocon.2011.12.020}.
+
+\bibitem{lundberg2017}
+S.~M. Lundberg and S.-I. Lee.
+\newblock A unified approach to interpreting model predictions.
+\newblock In \emph{Advances in Neural Information Processing Systems 30 (NIPS 2017)}, pages 4765--4774, 2017.
+
+\bibitem{raasveldt2019}
+M.~Raasveldt and H.~M{\"u}hleisen.
+\newblock DuckDB: an embeddable analytical database.
+\newblock In \emph{Proceedings of the 2019 International Conference on Management of Data (SIGMOD ’19)}, pages 1981--1984. ACM, 2019.
+\newblock \href{https://doi.org/10.1145/3299869.3320212}{doi:10.1145/3299869.3320212}.
+
+\bibitem{reiche2018}
+J.~Reiche, E.~Hamunyela, J.~Verbesselt, D.~Hoekman, and M.~Herold.
+\newblock Improving near-real time deforestation monitoring in tropical dry forests by combining dense Sentinel-1 time series with Landsat and ALOS-2 PALSAR-2.
+\newblock \emph{Remote Sensing of Environment}, 204:147--161, 2018.
+\newblock \href{https://doi.org/10.1016/j.rse.2017.10.034}{doi:10.1016/j.rse.2017.10.034}.
+
+\bibitem{roberts2017}
+D.~R. Roberts, V.~Bahn, S.~Ciuti, M.~S. Boyce, J.~Elith, G.~Guillera-Arroita, S.~Hauenstein, J.~J. Lahoz-Monfort, B.~Schr{\"o}der, W.~Thuiller, D.~I. Warton, B.~A. Wintle, F.~Hartig, and C.~F. Dormann.
+\newblock Cross-validation strategies for data with temporal, spatial, hierarchical, or phylogenetic structure.
+\newblock \emph{Ecography}, 40(8):913--929, 2017.
+\newblock \href{https://doi.org/10.1111/ecog.02881}{doi:10.1111/ecog.02881}.
+
+\bibitem{rouse1974}
+J.~W. Rouse Jr., R.~H. Haas, J.~A. Schell, and D.~W. Deering.
+\newblock Monitoring vegetation systems in the Great Plains with ERTS.
+\newblock In \emph{Third Earth Resources Technology Satellite-1 Symposium}, volume~1, NASA SP-351, pages 309--317, 1974.
+
+\end{thebibliography}
+
+\end{document}
