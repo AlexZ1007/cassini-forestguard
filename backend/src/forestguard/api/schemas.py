@@ -110,7 +110,7 @@ class CaseVehicle(BaseModel):
     vehicle_id: str
     plate: str
     vehicle_class: str
-    toll_consistency: float
+    toll_consistency: float | None  # None: no toll passages to check
     tamper_flag: bool
 
 
@@ -167,7 +167,7 @@ class VehicleTrace(BaseModel):
     stops: list[Stop]
     toll_passages: list[TollPassage]
     gaps: list[TraceGap]
-    toll_consistency: float
+    toll_consistency: float | None  # None: no toll passages to check
     tamper_flag: bool
 
 
@@ -178,13 +178,14 @@ class RunRequest(BaseModel):
     aoi: str
     before: str
     after: str
-    stages: list[int] | None = None
+    stages: list[int] | None = None  # aoi "simulated" uses simulated inputs as stage 1
 
 
 class StageStatus(BaseModel):
     stage: int
     name: str
     status: StageStatusName
+    error: str | None = None
 
 
 class RunStatus(BaseModel):

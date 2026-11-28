@@ -92,7 +92,7 @@ export interface CaseVehicle {
   vehicle_id: string
   plate: string
   vehicle_class: string
-  toll_consistency: number
+  toll_consistency: number | null // null: no toll passages
   tamper_flag: boolean
 }
 
@@ -146,7 +146,7 @@ export interface VehicleTrace {
   stops: Stop[]
   toll_passages: TollPassage[]
   gaps: TraceGap[]
-  toll_consistency: number
+  toll_consistency: number | null // null: no toll passages
   tamper_flag: boolean
 }
 
@@ -161,6 +161,7 @@ export interface StageStatus {
   stage: number
   name: string
   status: 'pending' | 'running' | 'done' | 'failed'
+  error?: string | null
 }
 
 export interface RunStatus {

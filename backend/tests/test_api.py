@@ -1,11 +1,16 @@
-import time
-
 import pytest
 from fastapi.testclient import TestClient
 
 from forestguard.api.main import app
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _no_runs(tmp_path, monkeypatch):
+    """No run folder exists, so the API serves the mock fixtures."""
+    monkeypatch.setenv("FORESTGUARD_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("FORESTGUARD_RUN_DIR", raising=False)
 
 
 def test_health():
@@ -18,8 +23,12 @@ def test_dashboard():
     r = client.get("/api/dashboard")
     assert r.status_code == 200
     body = r.json()
-    assert set(body["kpis"]) == {"illegal_ha", "open_cases", "vehicles_involved",
-                                 "border_crossings"}
+    assert set(body["kpis"]) == {
+        "illegal_ha",
+        "open_cases",
+        "vehicles_involved",
+        "border_crossings",
+    }
     assert body["kpis"]["open_cases"] == len(body["cases"]) >= 2
     severities = [c["severity"] for c in body["cases"]]
     assert severities == sorted(severities, reverse=True)
@@ -93,13 +102,13 @@ def test_run_unknown_404():
     assert client.get("/api/runs/nope").status_code == 404
 
 
-def test_run_progress_reaches_done(monkeypatch):
-    from forestguard.api.routes import runs
-
-    monkeypatch.setattr(runs, "STAGE_SECONDS", 0.01)
+def test_run_without_stage1_fails_cleanly():
+    """Stage 1 is not implemented: a real-AOI run fails at stage 1, later stages stay pending."""
     run = client.post("/api/runs", json={"aoi": "a", "before": "x", "after": "y"}).json()
-    time.sleep(0.1)
-    assert client.get(f"/api/runs/{run['id']}").json()["status"] == "done"
+    got = client.get(f"/api/runs/{run['id']}").json()
+    assert got["status"] == "failed"
+    assert got["stages"][0]["status"] == "failed" and "not implemented" in got["stages"][0]["error"]
+    assert {s["status"] for s in got["stages"][1:]} == {"pending"}
 
 
 @pytest.mark.parametrize(

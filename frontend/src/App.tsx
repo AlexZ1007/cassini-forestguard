@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
+import { lazy, Suspense } from 'react'
 import { Link, Route, Routes } from 'react-router-dom'
 import { api } from './api/client'
 import CaseDetail from './pages/CaseDetail'
 import Dashboard from './pages/Dashboard'
-import Replay from './pages/Replay'
 import TruckView from './pages/TruckView'
+
+const Replay = lazy(() => import('./pages/Replay'))
 
 function ApiBadge() {
   const health = useQuery({ queryKey: ['health'], queryFn: api.health, retry: false })
@@ -27,7 +29,14 @@ export default function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/cases/:id" element={<CaseDetail />} />
           <Route path="/vehicles/:id" element={<TruckView />} />
-          <Route path="/replay/:caseId" element={<Replay />} />
+          <Route
+            path="/replay/:caseId"
+            element={
+              <Suspense fallback={<p className="status">Loading 3D replay…</p>}>
+                <Replay />
+              </Suspense>
+            }
+          />
           <Route path="*" element={<p className="status">Page not found.</p>} />
         </Routes>
       </main>

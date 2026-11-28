@@ -25,23 +25,38 @@ GAP_MAX_MIN = 30              # P3.6
 
 [stage4]                      # P4.x
 DEPOSIT_MATCH_M = 150         # P4.1
-BORDER_MATCH_M = 1000         # P4.1
+BORDER_MATCH_M = 1000         # P4.1: stop within this distance of a road crossing -> border
+BORDER_NAME_SEARCH_M = 25000  # P4.2: border event takes the nearest crossing within this radius
 HANDOFF_WINDOW_H = 72         # P4.3
+HANDOFF_DECAY_H = 24.0        # P4.4: score = exp(-dt / decay) * class weight
+
+[stage4.class_weights]        # P4.4, by vehicle class (D8); unknown classes use "other"
+log_truck = 1.0
+trailer = 0.8
+van = 0.3
+other = 0.1
 
 [stage5]                      # P5.x
 MAX_HOPS = 4                  # P5.2
 MIN_JOURNEY_CONF = 0.2        # P5.2
 TOP_N_JOURNEYS = 3            # P5.4
+STOP_DURATION_FULL_MIN = 120  # P5.3: loading stop this long (or longer) -> stop_duration_score 1
+TOLL_CONSISTENCY_MISSING = 0.5  # P5.3: toll score of a leg whose vehicle has no toll passages
+SEVERITY_AREA_HA_CAP = 10.0   # P5.5: loss area at which the area factor saturates (1.0)
 
 [stage5.edge_weights]         # P5.3
 stop_duration = 0.3
 toll_consistency = 0.4
 handoff = 0.3
 
-[stage5.severity_weights]     # P5.5
+[stage5.severity_weights]     # P5.5: points = 100 * weight / sum(weights) * factor (0-1)
 area_ha = 0.25
 classification = 0.2
 journey_confidence = 0.25
 border_crossed = 0.15
 tamper_flag = 0.1
 unregistered_deposit = 0.05
+
+[stage5.classification_scores]  # P5.5: classification factor (illegal > partial)
+illegal = 1.0
+partial = 0.5

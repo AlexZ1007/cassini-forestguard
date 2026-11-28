@@ -1,5 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { downloadEvidencePack } from '../api/client'
 import { useCase } from '../api/hooks'
 import { QueryGate } from '../components/Status'
 import { CLASS_COLOR, type GeoLayer } from '../map/layers'
@@ -9,6 +10,19 @@ export default function CaseDetail() {
   const { id = '' } = useParams()
   const query = useCase(id)
   const zone = query.data?.zone
+  const [packState, setPackState] = useState<{ busy: boolean; error: string | null }>({
+    busy: false,
+    error: null,
+  })
+  const downloadPack = async () => {
+    setPackState({ busy: true, error: null })
+    try {
+      await downloadEvidencePack(id)
+      setPackState({ busy: false, error: null })
+    } catch (e) {
+      setPackState({ busy: false, error: e instanceof Error ? e.message : String(e) })
+    }
+  }
   const layers = useMemo<GeoLayer[]>(
     () =>
       zone
@@ -37,7 +51,15 @@ export default function CaseDetail() {
               <span className={`cls ${c.classification}`}>{c.classification}</span> · severity{' '}
               <strong>{c.severity}</strong> · {c.area_ha.toFixed(1)} ha · coverage{' '}
               {(c.coverage * 100).toFixed(0)}% · detected by {c.method} ·{' '}
-              <Link to={`/replay/${c.id}`}>Replay</Link>
+              <Link to={`/replay/${c.id}`}>Replay</Link> ·{' '}
+              <button type="button" onClick={downloadPack} disabled={packState.busy}>
+                {packState.busy ? 'Preparing…' : 'Download evidence pack'}
+              </button>
+              {packState.error && (
+                <span role="alert" style={{ color: '#b71c1c', marginLeft: 8 }}>
+                  {packState.error}
+                </span>
+              )}
             </p>
             <div className="split">
               <MapView layers={layers} />
@@ -61,7 +83,7 @@ export default function CaseDetail() {
                         </td>
                         <td>{v.plate}</td>
                         <td>{v.vehicle_class}</td>
-                        <td>{(v.toll_consistency * 100).toFixed(0)}%</td>
+                        <td>{v.toll_consistency == null ? 'n/a' : `${(v.toll_consistency * 100).toFixed(0)}%`}</td>
                       </tr>
                     ))}
                   </tbody>
