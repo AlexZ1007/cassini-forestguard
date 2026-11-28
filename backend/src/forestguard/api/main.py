@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from forestguard import __version__
 
-from .routes import cases, health, layers, runs, vehicles
+from .routes import cases, evidence, health, layers, runs, vehicles
 
 app = FastAPI(title="ForestGuard API", version=__version__)
 
@@ -17,6 +17,6 @@ app.add_middleware(
 )
 
 api = APIRouter(prefix="/api")
-for module in (health, cases, layers, vehicles, runs):
+for module in (health, cases, evidence, layers, vehicles, runs):
     api.include_router(module.router)
 app.include_router(api)
