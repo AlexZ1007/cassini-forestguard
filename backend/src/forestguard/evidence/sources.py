@@ -1,7 +1,7 @@
 """Data access for evidence packs.
 
-This is the single place to change when the API moves from fixtures to real run data:
-implement ``EvidenceSource`` over the run store and pass it to ``build_evidence_pack``.
+``default_source`` matches what the API routes serve: the active pipeline run when there is
+one (``RunSource``), else the mock data (``FixtureSource``).
 """
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Protocol
 
 from forestguard.api import fixtures
+from forestguard.api.data import RunData, find_run_dir, load_run
 from forestguard.api.schemas import CaseDetail, Journey, VehicleTrace
 
 
@@ -56,5 +57,35 @@ class FixtureSource:
         return None
 
 
+class RunSource:
+    """A pipeline run folder, read through the same ``RunData`` the API routes use."""
+
+    synthetic = True  # tachograph/toll data is still simulated
+
+    def __init__(self, data: RunData, run_dir: Path) -> None:
+        self._data = data
+        self._dir = run_dir
+        self.run_id: str | None = data.run_id
+
+    def case(self, case_id: str) -> CaseDetail | None:
+        return self._data.get_case(case_id)
+
+    def journey(self, case_id: str) -> Journey | None:
+        return self._data.get_journey(case_id)
+
+    def vehicle_trace(self, vehicle_id: str) -> VehicleTrace | None:
+        return self._data.vehicle_trace(vehicle_id)
+
+    def run_dir(self) -> Path | None:
+        return self._dir
+
+    def config_snapshot(self) -> dict | None:
+        return None  # run manifest (N2) is not written yet
+
+
 def default_source() -> EvidenceSource:
-    return FixtureSource()
+    run_dir = find_run_dir()
+    data = load_run() if run_dir else None
+    if data is None or run_dir is None:
+        return FixtureSource()
+    return RunSource(data, run_dir)

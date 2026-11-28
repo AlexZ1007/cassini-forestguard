@@ -77,3 +77,16 @@ def test_loss_layer_from_run(run_id):
     by_id = {f["id"]: f["properties"] for f in fc["features"]}
     assert by_id["LA-004"]["classification"] == "legal" and by_id["LA-004"]["case_id"] is None
     assert by_id["LA-001"]["case_id"] == "CASE-LA-001"
+
+
+def test_evidence_pack_from_run(run_id):
+    import io
+    import json
+    import zipfile
+
+    for case_id in ("CASE-LA-001", "CASE-LA-005"):
+        r = client.get(f"/api/cases/{case_id}/evidence.zip")
+        assert r.status_code == 200, r.text
+        z = zipfile.ZipFile(io.BytesIO(r.content))
+        assert json.loads(z.read(f"forestguard-case-{case_id}/manifest.json"))["run_id"] == run_id
+        assert json.loads(z.read(f"forestguard-case-{case_id}/case.json"))["id"] == case_id

@@ -22,9 +22,14 @@ REQUIRED = ["report.pdf", "manifest.json", "case.json", "score_breakdown.json", 
 
 
 @pytest.fixture(autouse=True)
-def _no_basemap_network(monkeypatch):
-    """Tests never fetch real tiles; the basemap path is covered with a fake fetcher."""
+def _no_basemap_network(tmp_path, monkeypatch):
+    """Tests never fetch real tiles; the basemap path is covered with a fake fetcher.
+
+    No run folder exists either, so packs are built from the mock fixtures.
+    """
     monkeypatch.setenv("FORESTGUARD_BASEMAP_URL", "off")
+    monkeypatch.setenv("FORESTGUARD_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("FORESTGUARD_RUN_DIR", raising=False)
 
 
 def test_map_draws_basemap_tiles():
