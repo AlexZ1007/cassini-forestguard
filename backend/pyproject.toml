@@ -6,6 +6,8 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.165.0",
+    "fpdf2>=2.9.0",
+    "pillow>=13.0.0",
     "pydantic>=2.14.4",
     "typer>=0.29.3",
     "uvicorn[standard]>=0.54.0",
@@ -21,6 +23,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "httpx>=0.29.0",
+    "pypdf>=7.2.0",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]

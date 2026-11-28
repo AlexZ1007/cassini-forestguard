@@ -57,3 +57,35 @@ export const api = {
     }),
   run: (id: string) => request<RunStatus>(`/runs/${encodeURIComponent(id)}`),
 }
+
+export const evidencePackUrl = (id: string) => `/api/cases/${encodeURIComponent(id)}/evidence.zip`
+
+/** Download the evidence pack via fetch -> blob so API errors can be shown. */
+export async function downloadEvidencePack(id: string): Promise<void> {
+  let res: Response
+  try {
+    res = await fetch(evidencePackUrl(id))
+  } catch {
+    throw new ApiError('API unreachable', null)
+  }
+  if (!res.ok) {
+    let detail = res.statusText
+    try {
+      const body = (await res.json()) as { detail?: string }
+      if (body.detail) detail = body.detail
+    } catch {
+      // keep statusText
+    }
+    throw new ApiError(detail || `HTTP ${res.status}`, res.status)
+  }
+  const blob = await res.blob()
+  const day = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `forestguard-case-${id}-${day}.zip`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
