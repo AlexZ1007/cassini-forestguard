@@ -2,19 +2,11 @@
 // first leg departs, so they fit TripsLayer's float32 timestamps without precision loss.
 import type { Journey, Leg, StopKind } from '../api/types'
 
-export const VEHICLE_COLORS: [number, number, number][] = [
-  [239, 68, 68],
-  [14, 165, 233],
-  [168, 85, 247],
-  [234, 179, 8],
-]
-
 export interface ReplayLeg {
   index: number
   vehicleId: string
   from: string
   to: string
-  color: [number, number, number]
   /** [lon, lat] per vertex. */
   coords: [number, number][]
   /** Seconds since t0 per vertex. */
@@ -51,7 +43,6 @@ function toLeg(leg: Leg, index: number, t0: number): ReplayLeg {
     vehicleId: leg.vehicle_id,
     from: leg.from_node,
     to: leg.to_node,
-    color: VEHICLE_COLORS[index % VEHICLE_COLORS.length],
     coords: leg.path.map((p) => [p.lon, p.lat]),
     times: leg.path.map((p) => (ms(p.ts) - t0) / 1000),
     dep: (ms(leg.dep_ts) - t0) / 1000,
@@ -173,22 +164,6 @@ export function positionAt(leg: ReplayLeg, t: number): Pose {
     f,
     moving: t >= times[0] && t <= times[times.length - 1],
   }
-}
-
-/**
- * Pose of each leg's vehicle at t, if it should be on screen: the first truck waits at the
- * cut before departing, and each truck stays parked at its destination until the next leg
- * departs (the last one stays at the end).
- */
-export function vehiclePoses<L extends ReplayLeg>(legs: L[], t: number): { leg: L; pose: Pose }[] {
-  const out: { leg: L; pose: Pose }[] = []
-  legs.forEach((leg, i) => {
-    const next = legs[i + 1]
-    if (i > 0 && t < leg.dep) return
-    if (next && t >= next.dep && t > leg.arr) return
-    out.push({ leg, pose: positionAt(leg, t) })
-  })
-  return out
 }
 
 /** The leg whose vehicle is most relevant at time t: moving now, else the last one that left. */

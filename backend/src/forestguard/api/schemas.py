@@ -196,3 +196,99 @@ class RunStatus(BaseModel):
     status: RunStatusName
     created_at: datetime
     stages: list[StageStatus]
+
+
+# --- Cost model (docs/COST_MODEL_PLAN.md) ---------------------------------------------------------
+
+CostTask = Literal["exploitation", "transport"]
+
+
+class StandInput(BaseModel):
+    """Optional APV / stand description; every field missing from the request stays NaN."""
+
+    volume_net_m3: float | None = None
+    volume_gross_m3: float | None = None
+    apv_area_ha: float | None = None
+    volume_per_ha_m3: float | None = None
+    share_resinous: float | None = None
+    share_beech: float | None = None
+    share_oak: float | None = None
+    share_other_hardwood: float | None = None
+    share_softwood_broadleaf: float | None = None
+    share_species_unknown: float | None = None
+    dominant_species: str | None = None
+    extraction_distance_m: float | None = None
+    skidding_distance_class_m: float | None = None
+    harvest_year: int | None = None
+    ds_code: str | None = None
+
+
+class CostPredictRequest(BaseModel):
+    geometry: Geometry
+    tasks: list[CostTask] | None = None  # default: both
+    stand: StandInput | None = None
+
+
+class CostDriver(BaseModel):
+    feature: str
+    label: str
+    impact: float  # RON/m3, signed (P50 minus P50 with the feature at its training median)
+
+
+class CostTaskPrediction(BaseModel):
+    model_id: str
+    p10: float
+    p50: float
+    p90: float
+    unit: Literal["RON/m3"] = "RON/m3"
+    drivers: list[CostDriver]
+    flags: list[str]
+    extrapolated_features: list[str] = Field(default_factory=list)
+
+
+class CostPrediction(BaseModel):
+    predictions: dict[str, CostTaskPrediction]
+    terrain: dict[str, float | None]
+    area_ha: float
+    dem_version: str
+
+
+class CostBatchRequest(BaseModel):
+    type: Literal["FeatureCollection"] = "FeatureCollection"
+    features: list[Feature]
+    tasks: list[CostTask] | None = None
+    stand: StandInput | None = None
+
+
+class CostBatchItem(BaseModel):
+    id: str | None = None
+    index: int
+    prediction: CostPrediction | None = None
+    error: str | None = None
+
+
+class CostBatchPrediction(BaseModel):
+    items: list[CostBatchItem]
+
+
+class CostModelSummary(BaseModel):
+    model_id: str
+    task: CostTask
+    dataset_version: str
+    created_at: str
+    candidate: str
+    active: bool
+    insufficient_data: bool
+    n_train: int
+    n_test: int
+    mae: float | None = None
+    r2: float | None = None
+    coverage_p10_p90: float | None = None
+    metrics_source: str | None = None  # "test" | "cv"
+
+
+class CostModelDetail(BaseModel):
+    summary: CostModelSummary
+    card: dict[str, Any]
+    metrics: dict[str, Any]
+    plots: list[str]

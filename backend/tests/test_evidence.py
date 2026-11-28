@@ -3,6 +3,7 @@ import io
 import json
 import zipfile
 from datetime import UTC, datetime
+from urllib.error import HTTPError
 
 import pytest
 from fastapi.testclient import TestClient
@@ -28,6 +29,7 @@ def _no_basemap_network(tmp_path, monkeypatch):
     No run folder exists either, so packs are built from the mock fixtures.
     """
     monkeypatch.setenv("FORESTGUARD_BASEMAP_URL", "off")
+    monkeypatch.setenv("FORESTGUARD_OSRM_URL", "off")
     monkeypatch.setenv("FORESTGUARD_DATA_DIR", str(tmp_path))
     monkeypatch.delenv("FORESTGUARD_RUN_DIR", raising=False)
 
@@ -50,9 +52,60 @@ def test_map_draws_basemap_tiles():
     assert calls and all(1 <= z <= 16 for z, _, _ in calls)
     with Image.open(io.BytesIO(png)) as im, Image.open(io.BytesIO(plain)) as im2:
         assert im.size == im2.size
-        r, g, b = im.convert("RGB").getpixel((im.width - 5, im.height // 2))
-        assert g > r and g > b  # fake green tile shows through at the edge
-        assert im2.convert("RGB").getpixel((im2.width - 5, im2.height // 2))[1] < 245
+        edge = (im.width - 5, im.height // 2)
+        r, g, b = im.getpixel(edge)
+        assert r == g == b and r > im2.getpixel(edge)[0]
+
+
+def test_terrain_relief_uses_elevation():
+    from PIL import Image
+
+    from forestguard.evidence import render
+
+    def terrain_tile(z, x, y):
+        # Continuous eastward slope that changes direction halfway down each tile.
+        pixels = Image.new("RGB", (256, 256))
+        for i in range(256):
+            for j in range(256):
+                elevation = 32768 + (1 if j < 128 else -1) * (x * 256 + i) // 3
+                pixels.putpixel((i, j), (elevation // 256, elevation % 256, 0))
+        return pixels
+
+    ground, credits = render._map_background(None, terrain_tile, 1, (0, 0, 256, 256), 1)
+    assert ground.getpixel((100, 150))[0] > ground.getpixel((100, 495))[0]
+    assert any("Mapzen" in credit for credit in credits)
+
+
+def test_map_uses_osrm_routes(monkeypatch):
+    from forestguard.evidence import render, roads
+
+    monkeypatch.setenv("FORESTGUARD_OSRM_URL", "https://osrm.invalid/route/v1/driving")
+    requests = []
+
+    def fake_response(request, timeout):
+        requests.append(request.full_url)
+        if "23.910000,47.720000;" in request.full_url:
+            raise HTTPError(request.full_url, 400, "NoRoute", {}, io.BytesIO())
+        return io.BytesIO(json.dumps({
+            "code": "Ok",
+            "routes": [{"distance": 25300, "geometry": {
+                "coordinates": [[23.95, 47.72], [24.0, 47.79], [24.10, 47.78]],
+            }}],
+        }).encode())
+
+    monkeypatch.setattr(roads.urllib.request, "urlopen", fake_response)
+    router = roads.road_router(synthetic=False)
+    assert router((23.91, 47.72), (24.10, 47.78)) is None
+    route = router((23.95, 47.72), (24.10, 47.78))
+    assert route.distance_km == 25.3
+    assert route.points[1] == (24.0, 47.79)
+    case = fixtures.get_case("case-001")
+    journey = fixtures.get_journey(case.id)
+    with_roads = render.render_map(case, journey, [], 100, route_on_roads=router)
+    without_roads = render.render_map(case, journey, [], 100)
+    assert with_roads != without_roads
+    assert "23.950000,47.720000;24.100000,47.780000" in requests[1]
+    assert "geometries=geojson" in requests[1]
 
 
 def test_basemap_off_and_offline(monkeypatch, tmp_path):
@@ -133,6 +186,9 @@ def test_pdf(case_id):
     assert case_id in text
     assert str(case.severity) in text
     assert "Synthetic vehicle data" in text
+    manifest = json.loads(zf.read(root + "manifest.json"))
+    assert "SHA-256" not in text
+    assert all(file["sha256"] not in text for file in manifest["files"])
 
 
 def test_missing_imagery_is_reported_not_error():
