@@ -40,9 +40,10 @@ forestguard-case-{id}/
 | File | Role |
 |---|---|
 | `sources.py` | `EvidenceSource` protocol: `case(id)`, `journey(id)`, `vehicle_trace(vehicle_id)`, `run_dir()`. The default implementation uses the same functions the API routes use today (`api.fixtures`). This is the single place to change when routes move to real run data. |
-| `pack.py` | `build_evidence_pack(case_id, source, cfg) -> bytes` builds the zip in memory and returns it, deterministically (fixed file order and zip timestamps, so identical inputs give identical bytes apart from `generated_at`). |
+| `pack.py` | `build_evidence_pack(case_id, source, cfg) -> bytes` builds the zip in memory using fixed file order and ZIP timestamps. The generated timestamp, map tiles and available road routes can change between exports. |
 | `geo.py` | Model → GeoJSON / CSV converters, plus permit circles via a shapely buffer in a metric projection (or an approximate metres → degrees buffer documented as such). |
-| `render.py` | `map.png` drawn with Pillow (simple equirectangular projection fitted to the case bbox), plus imagery crops from `runs/{run}/overlays/` when present. | The map is drawn on an **OpenTopoMap basemap** (Web Mercator tiles, cached in `~/.cache/forestguard/tiles`). `FORESTGUARD_BASEMAP_URL` sets another `{z}/{x}/{y}` source (or `off`), with its credit in `FORESTGUARD_BASEMAP_ATTRIBUTION`. Offline, it falls back to a plain grid. |
+| `render.py` | Draws a dark Web Mercator case map with OpenTopoMap roads and places, Mapzen terrain relief, amber road routes, and a scale and legend. Tiles are cached in `~/.cache/forestguard/tiles`. Set `FORESTGUARD_BASEMAP_URL` to override the context tiles and `FORESTGUARD_BASEMAP_ATTRIBUTION` to set their credit, or set the URL to `off` for the offline grid. Also crops imagery from `runs/{run}/overlays/` when present. |
+| `roads.py` | Uses OSRM to estimate road routes between the stored endpoints and show the road distance on the map. The public demo router is used for synthetic trips. Set `FORESTGUARD_OSRM_URL` to an OSRM route endpoint ending in `/route/v1/driving`, or to `off` to disable routing. Unroutable legs show the recorded path in the map legend. |
 | `report.py` | `report.pdf` generated with **fpdf2** (pure Python, embeds PNG; no system libraries, works on Windows). |
 
 **Route:** `backend/src/forestguard/api/routes/evidence.py`, `GET /api/cases/{case_id}/evidence.zip`, returns a `Response` with `media_type="application/zip"` and `Content-Disposition: attachment; filename=...`. Unknown case → 404. Register it in `api/main.py`.
@@ -51,16 +52,12 @@ forestguard-case-{id}/
 
 ## 4. PDF report
 
-1. **Header:** "ForestGuard – Case {id}: {title}", generated timestamp, run id, a **severity badge** (0–100) and the classification.
-2. **Summary paragraph** in plain language, built from the data, e.g. "A 4.2 ha forest area was cleared between 2026-07-01 and 2026-07-15 with 0 % permit coverage. 2 vehicles stopped at the site; timber reached deposit D-12 and was handed to vehicle V-88, which crossed the border at Halmeu on 2026-07-18."
-3. **Map overview** (`map.png`).
-4. **Deforestation evidence:** area, dates, detection method, Δ value, confidence, and before/after imagery thumbnails when available.
-5. **Permit check:** coverage %, table of checked permits (id, emitted date, volume), and the classification rule applied (thresholds from config).
-6. **Vehicles:** table with plate, class, toll consistency and tamper flag, plus a short note on each tamper flag (unmatched gantry / gap of N min).
-7. **Journey timeline:** chronological table of legs, stops (deposit / border / other), hand-offs (with score) and border events.
-8. **Score breakdown:** each factor with its points and a one-line explanation, then the total.
-9. **Evidence index:** each file in the zip with its sha256, so the PDF can be checked against the data.
-10. Footer on every page: page x/y, "Synthetic vehicle data – for demonstration" while the tachograph/toll data is synthetic, and a pseudonymisation note for SUMAL holder/plate fields.
+1. The first page shows the case title, export time, severity score, cleared area, permit coverage and classification. The case map and satellite detection details follow.
+2. Satellite thumbnails appear when available. The permit table lists IDs, issue dates and volumes, followed by the search criteria.
+3. The journey timeline shows time, event, vehicle and location or route. Deposit stops, timber handoffs and border crossings appear in bold.
+4. The vehicle table groups IDs and plates and highlights flagged vehicles. Short notes list unmatched toll passages and tachograph gaps.
+5. The severity breakdown lists each factor's points and highlights the total. File checksums are available in `manifest.json`.
+6. Every page includes a page number and a pseudonymisation note for holder and plate fields. A synthetic vehicle data notice appears when relevant.
 
 ## 5. Frontend
 

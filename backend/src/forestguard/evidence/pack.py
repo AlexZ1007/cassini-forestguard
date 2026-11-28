@@ -13,6 +13,7 @@ from forestguard.api.schemas import VehicleTrace
 from forestguard.config import Settings, get_settings
 
 from . import geo, render, report
+from .roads import road_router
 from .sources import EvidenceSource, default_source
 
 _ZIP_DATE = (1980, 1, 1, 0, 0, 0)
@@ -39,8 +40,8 @@ def build_evidence_pack(case_id: str, source: EvidenceSource | None = None,
                         cfg: Settings | None = None, now: datetime | None = None) -> bytes:
     """Return the zip bytes. Raises ``CaseNotFound`` for an unknown case.
 
-    Output is deterministic (fixed file order and zip timestamps); only ``generated_at``
-    in manifest.json (and the PDF's generated stamp) depend on ``now``.
+    File order and zip timestamps are fixed. The generated stamp and available map tiles
+    and road routes can change between exports.
     """
     source = source or default_source()
     cfg = cfg or get_settings()
@@ -96,13 +97,11 @@ def build_evidence_pack(case_id: str, source: EvidenceSource | None = None,
     if snapshot is None:
         missing.append({"item": "config_snapshot", "reason": "no run manifest available"})
 
-    map_png = render.render_map(case, journey, traces, radius)
+    map_png = render.render_map(case, journey, traces, radius,
+                                route_on_roads=road_router(source.synthetic))
     files["map.png"] = map_png
 
-    index = sorted((name, sha256(data)) for name, data in files.items())
-    pdf = report.build_report(case, journey, traces, cfg, map_png, imagery,
-                              [(n, h) for n, h in index], source.run_id, now,
-                              source.synthetic)
+    pdf = report.build_report(case, journey, traces, cfg, map_png, imagery, now, source.synthetic)
     files["report.pdf"] = pdf
 
     manifest = {
