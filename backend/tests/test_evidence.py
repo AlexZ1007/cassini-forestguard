@@ -21,6 +21,47 @@ REQUIRED = ["report.pdf", "manifest.json", "case.json", "score_breakdown.json", 
             "permits.geojson", "journey.geojson", "map.png"]
 
 
+@pytest.fixture(autouse=True)
+def _no_basemap_network(monkeypatch):
+    """Tests never fetch real tiles; the basemap path is covered with a fake fetcher."""
+    monkeypatch.setenv("FORESTGUARD_BASEMAP_URL", "off")
+
+
+def test_map_draws_basemap_tiles():
+    from PIL import Image
+
+    from forestguard.evidence import render
+
+    calls = []
+
+    def fake_tile(z, x, y):
+        calls.append((z, x, y))
+        return Image.new("RGB", (256, 256), (10, 200, 10))
+
+    case = fixtures.get_case(CASE_IDS[0])
+    journey = fixtures.get_journey(CASE_IDS[0])
+    png = render.render_map(case, journey, [], 100, fetch_tile=fake_tile)
+    plain = render.render_map(case, journey, [], 100, fetch_tile=None)
+    assert calls and all(1 <= z <= 16 for z, _, _ in calls)
+    with Image.open(io.BytesIO(png)) as im, Image.open(io.BytesIO(plain)) as im2:
+        assert im.size == im2.size
+        r, g, b = im.convert("RGB").getpixel((im.width - 5, im.height // 2))
+        assert g > r and g > b  # fake green tile shows through at the edge
+        assert im2.convert("RGB").getpixel((im2.width - 5, im2.height // 2))[1] < 245
+
+
+def test_basemap_off_and_offline(monkeypatch, tmp_path):
+    from forestguard.evidence import render
+
+    assert render.basemap_fetcher() is None  # "off" from the autouse fixture
+    monkeypatch.setenv("FORESTGUARD_BASEMAP_URL", "http://127.0.0.1:9/{z}/{x}/{y}.png")
+    monkeypatch.setenv("FORESTGUARD_TILE_CACHE", str(tmp_path))
+    fetch = render.basemap_fetcher()
+    assert fetch is not None and fetch(1, 0, 0) is None  # unreachable -> no tile, no crash
+    case = fixtures.get_case(CASE_IDS[0])
+    assert render.render_map(case, None, [], 100).startswith(b"\x89PNG")
+
+
 def _open(data: bytes) -> tuple[zipfile.ZipFile, str]:
     zf = zipfile.ZipFile(io.BytesIO(data))
     root = zf.namelist()[0].split("/")[0] + "/"

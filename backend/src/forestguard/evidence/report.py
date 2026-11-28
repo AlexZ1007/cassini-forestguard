@@ -13,6 +13,12 @@ from fpdf.fonts import FontFace
 from forestguard.api.schemas import CaseDetail, Journey, VehicleTrace
 from forestguard.config import Settings
 
+from . import render as _render
+
+
+def _basemap_credit() -> str:
+    return "" if _render.basemap_fetcher() is None else _render.basemap_attribution() + "."
+
 _REPLACEMENTS = {
     "→": "->", "←": "<-", "–": "-", "—": "-", "−": "-",
     "‘": "'", "’": "'", "“": '"', "”": '"', "…": "...",
@@ -241,7 +247,8 @@ def build_report(case: CaseDetail, journey: Journey | None, traces: list[Vehicle
     mw = full_w
     pdf.image(io.BytesIO(map_png), w=mw)
     para("Red: loss zone. Green: permit locations with the checked radius. Lines: vehicle "
-         "routes (red segments: tachograph gaps). Dots: stops. Triangle: border event.", 7)
+         "routes (red segments: tachograph gaps). Dots: stops. Triangle: border event. "
+         + _basemap_credit(), 7)
 
     # 4. deforestation
     pdf.add_page()

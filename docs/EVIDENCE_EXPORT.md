@@ -42,7 +42,7 @@ forestguard-case-{id}/
 | `sources.py` | `EvidenceSource` protocol: `case(id)`, `journey(id)`, `vehicle_trace(vehicle_id)`, `run_dir()`. The default implementation uses the same functions the API routes use today (`api.fixtures`). This is the single place to change when routes move to real run data. |
 | `pack.py` | `build_evidence_pack(case_id, source, cfg) -> bytes` builds the zip in memory and returns it, deterministically (fixed file order and zip timestamps, so identical inputs give identical bytes apart from `generated_at`). |
 | `geo.py` | Model → GeoJSON / CSV converters, plus permit circles via a shapely buffer in a metric projection (or an approximate metres → degrees buffer documented as such). |
-| `render.py` | `map.png` drawn with Pillow (simple equirectangular projection fitted to the case bbox), plus imagery crops from `runs/{run}/overlays/` when present. |
+| `render.py` | `map.png` drawn with Pillow (simple equirectangular projection fitted to the case bbox), plus imagery crops from `runs/{run}/overlays/` when present. | The map is drawn on an **OpenTopoMap basemap** (Web Mercator tiles, cached in `~/.cache/forestguard/tiles`). `FORESTGUARD_BASEMAP_URL` sets another `{z}/{x}/{y}` source (or `off`), with its credit in `FORESTGUARD_BASEMAP_ATTRIBUTION`. Offline, it falls back to a plain grid. |
 | `report.py` | `report.pdf` generated with **fpdf2** (pure Python, embeds PNG; no system libraries, works on Windows). |
 
 **Route:** `backend/src/forestguard/api/routes/evidence.py`, `GET /api/cases/{case_id}/evidence.zip`, returns a `Response` with `media_type="application/zip"` and `Content-Disposition: attachment; filename=...`. Unknown case → 404. Register it in `api/main.py`.
