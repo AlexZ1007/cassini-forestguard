@@ -16,6 +16,9 @@ from forestguard.api.schemas import (
     CostModelSummary,
     CostPrediction,
     CostPredictRequest,
+    ScanItem,
+    ScanRequest,
+    ScanResponse,
 )
 from forestguard.costmodel import TASKS, inference, registry
 from forestguard.costmodel import config as cmconfig
@@ -123,3 +126,76 @@ def predict_batch(req: CostBatchRequest) -> CostBatchPrediction:
         except (inference.InferenceError, inference.NoActiveModel) as e:
             items.append(CostBatchItem(id=f.id, index=i, error=str(e)))
     return CostBatchPrediction(items=items)
+
+
+def _range(d: dict) -> dict:
+    return {k: d[k] for k in ("p10", "p50", "p90")}
+
+
+@router.post("/scan", response_model=ScanResponse)
+def scan(req: ScanRequest) -> ScanResponse:
+    """Score forest cells with both models and return profit (docs/COMUNA_PROFIT_SCAN_PLAN.md).
+
+    Profit per m3 = timber price - exploitation - transport; P10 is the pessimistic end
+    (price - P90 costs). Without an active transport model, profit uses exploitation only.
+    """
+    cfg, cd = cmconfig.load()
+    if len(req.features) > cfg.max_batch:
+        raise HTTPException(422, f"at most {cfg.max_batch} features per request")
+    assump = cmconfig.profit_assumptions(cd)
+    try:
+        inference.require_active(cfg.models_dir, ["exploitation"])
+    except _ERRORS as e:
+        raise _http(e) from e
+    tasks = ["exploitation"]
+    if registry.active_id(cfg.models_dir, "transport") is not None:
+        tasks.append("transport")
+    stand = req.stand.model_dump() if req.stand else {}
+    model_ids: dict[str, str | None] = {t: registry.active_id(cfg.models_dir, t) for t in TASKS}
+    price = assump["timber_price_ron_m3"]
+    items: list[ScanItem] = []
+    for f in req.features:
+        try:
+            geom = inference.parse_geometry(f.geometry.model_dump())
+            terrain = inference.terrain_for(geom, cd, cfg)
+            cell = dict(stand)
+            if f.properties.skid_m is not None:
+                cell["extraction_distance_m"] = f.properties.skid_m
+            if f.properties.haul_km is not None:
+                cell["haul_km"] = f.properties.haul_km
+            row = inference.build_row(terrain, cell)
+            preds = inference.predict_row(row, terrain, tasks, cfg.models_dir)
+        except inference.DemUnavailable as e:
+            raise _http(e) from e
+        except (inference.InferenceError, inference.NoActiveModel) as e:
+            items.append(ScanItem(id=f.id, error=str(e)))
+            continue
+        ex, tr = preds["exploitation"], preds.get("transport")
+        t10, t50, t90 = (tr["p10"], tr["p50"], tr["p90"]) if tr else (0.0, 0.0, 0.0)
+        profit = {
+            "p10": price - ex["p90"] - t90,
+            "p50": price - ex["p50"] - t50,
+            "p90": price - ex["p10"] - t10,
+        }
+        frac = 1.0 if f.properties.forest_fraction is None else f.properties.forest_fraction
+        volume = (
+            terrain["area_ha"] * frac * assump["standing_volume_m3_ha"] * assump["harvest_share"]
+        )
+        flags = set(ex["flags"]) | (set(tr["flags"]) if tr else {"no_transport_model"})
+        drivers = sorted(
+            ex["drivers"] + (tr["drivers"] if tr else []), key=lambda d: -abs(d["impact"])
+        )
+        items.append(
+            ScanItem(
+                id=f.id,
+                exploit=_range(ex),
+                transport=_range(tr) if tr else None,
+                profit_ron_m3=profit,
+                volume_m3=volume,
+                profit_total_ron=profit["p50"] * volume,
+                drivers=drivers[:6],
+                flags=sorted(flags),
+                terrain=_clean(terrain["features"]),
+            )
+        )
+    return ScanResponse(model_ids=model_ids, assumptions=assump, items=items)

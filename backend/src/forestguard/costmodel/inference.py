@@ -35,6 +35,7 @@ STAND_FIELDS = (
     "share_species_unknown",
     "dominant_species",
     "extraction_distance_m",
+    "haul_km",
     "skidding_distance_class_m",
     "harvest_year",
     "ds_code",

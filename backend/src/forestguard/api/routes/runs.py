@@ -1,8 +1,9 @@
 """Pipeline runs [B3]: ``POST /api/runs`` starts the pipeline in a background task.
 
 Each run writes to ``<data_dir>/runs/<run_id>``.  Stages 2-4 are one shared lookup, so they
-finish together.  Stage 1 (Copernicus) is not implemented yet: use ``aoi="simulated"`` to run
-on simulated inputs, which are written inside the run folder (``sim_data/``) so they never
+finish together.  Stage 1 detects loss between the Sentinel-2 snapshots ``before`` / ``after``
+(labels like ``2026_05_MAI`` or dates, see ``pipeline.s1_loss``).  ``aoi="simulated"`` runs on
+simulated inputs instead, written inside the run folder (``sim_data/``) so they never
 overwrite the curated data.  Run status is kept in memory.
 """
 
@@ -14,7 +15,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 
-from ...pipeline.runner import run_stage
+from ...pipeline.runner import run_stage, write_params
 from ...pipeline.simulated import simulate
 from ..data import data_dir, runs_dir
 from ..schemas import RunRequest, RunStatus, StageStatus
@@ -37,6 +38,7 @@ def _set(run: RunStatus, stages: list[int], status: str, error: str | None = Non
 def _execute(run: RunStatus, wanted: set[int]) -> None:
     run_dir = runs_dir() / run.id
     run_dir.mkdir(parents=True, exist_ok=True)
+    write_params(run_dir, run.aoi, run.before, run.after)
     curated_root: Path = data_dir()
     steps: list[tuple[list[int], object]] = []
     if 1 in wanted:

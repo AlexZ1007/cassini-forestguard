@@ -14,6 +14,9 @@ class Stage1(BaseModel):
     TCD_MIN: float = 30
     NDVI_FOREST_MIN: float = 0.6
     NDVI_DROP: float = 0.25
+    NBR_DROP: float = 0.20
+    NDVI_AFTER_MAX: float = 0.50
+    MIN_CELLS: int = 3
     CLOUD_MAX: float = 0.40
     SAR_DROP_DB: float = 3.0
     MIN_AREA_HA: float = 0.5

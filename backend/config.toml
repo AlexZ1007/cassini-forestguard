@@ -3,7 +3,10 @@
 [stage1]                      # P1.x
 TCD_MIN = 30                  # % tree cover density, P1.2
 NDVI_FOREST_MIN = 0.6         # P1.3
-NDVI_DROP = 0.25              # P1.3
+NDVI_DROP = 0.25              # P1.3: min NDVI decrease between snapshots
+NBR_DROP = 0.20               # P1.3: min NBR decrease between snapshots
+NDVI_AFTER_MAX = 0.50         # P1.3: NDVI after the cut must be below this (bare soil)
+MIN_CELLS = 3                 # P1.5: min connected 100 m cells per loss area (3 ha)
 CLOUD_MAX = 0.40              # share of masked forest pixels, P1.4
 SAR_DROP_DB = 3.0             # P1.4
 MIN_AREA_HA = 0.5             # P1.5

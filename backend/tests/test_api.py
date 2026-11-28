@@ -103,11 +103,11 @@ def test_run_unknown_404():
 
 
 def test_run_without_stage1_fails_cleanly():
-    """Stage 1 is not implemented: a real-AOI run fails at stage 1, later stages stay pending."""
+    """No snapshots in the data dir: a real-AOI run fails at stage 1, later stages stay pending."""
     run = client.post("/api/runs", json={"aoi": "a", "before": "x", "after": "y"}).json()
     got = client.get(f"/api/runs/{run['id']}").json()
     assert got["status"] == "failed"
-    assert got["stages"][0]["status"] == "failed" and "not implemented" in got["stages"][0]["error"]
+    assert got["stages"][0]["status"] == "failed" and "no snapshot" in got["stages"][0]["error"]
     assert {s["status"] for s in got["stages"][1:]} == {"pending"}
 
 

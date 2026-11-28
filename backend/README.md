@@ -35,3 +35,22 @@ API (all under `/api/costmodel`):
 Errors: `503` no active model for a requested task, `422` invalid geometry / too large / no DEM
 coverage, `502` DEM tiles unavailable. Terrain features are computed server-side with the costdata
 code path (`DemSource.window` + `terrain_features`), so they match the training `agg_*` columns.
+
+## Satellite loss detection (stage 1) and the full pipeline
+
+Stage 1 compares two Sentinel-2 snapshot rasters in `data/snapshots/`
+(`sentinel2_forest_<label>.tif`, band 1 NDVI, band 2 NBR, 100 m EPSG:3035, `-9999` = no clean
+observation; written by `scripts/fetch_sentinel_snapshot.py` / `scripts/pt_mai.py`). A 100 m cell is
+a loss candidate when NDVI drops by more than `NDVI_DROP`, NBR drops by more than `NBR_DROP` and NDVI
+after is below `NDVI_AFTER_MAX`; groups of at least `MIN_CELLS` 8-connected cells become loss polygons
+(`[stage1]` in `config.toml`). Results are cached per snapshot pair in `data/snapshots/loss_cache/`
+(parquet + GeoJSON + summary JSON, keyed by the rasters and thresholds).
+
+```
+uv run forestguard run --before 2026_05_MAI --after 2026_07_IULIE   # stage 1 -> 2-4 -> 5, new run folder
+uv run forestguard stage 1 --run-dir data/runs/<id>                 # stage 1 only (params.json or two newest)
+```
+
+`before` / `after` take a snapshot label or a date (`2026-05`, `2026-05-20`). The API serves the newest
+run under `data/runs/`, so the dashboard map shows the new zones after a refresh. `POST /api/runs`
+runs the same pipeline in the background.

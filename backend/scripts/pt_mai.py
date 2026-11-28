@@ -26,7 +26,7 @@ if os.path.exists(ENV_FILE):
 GPKG_PATH = os.path.join(BASE_DIR, "data", "processed", "active_forest_grid_100m_strict_RO.gpkg")
 REF_TIF_PATH = os.path.join(BASE_DIR, "data", "raw", "mozaic_clms_2024_strict_RO.tif")
 BORDER_GEOJSON = os.path.join(BASE_DIR, "data", "raw", "active_forest_grid_strict_RO.geojson")
-OUT_DIR = os.path.join(BASE_DIR, "data", "processed", "snapshots")
+OUT_DIR = os.environ.get("FORESTGUARD_SNAPSHOT_DIR") or os.path.join(BASE_DIR, "data", "snapshots")
 CACHE_DIR = os.path.join(OUT_DIR, "cache_tiles")
 
 CDSE_CLIENT_ID = os.getenv("CDSE_CLIENT_ID", "PUNE_AICI_CLIENT_ID")

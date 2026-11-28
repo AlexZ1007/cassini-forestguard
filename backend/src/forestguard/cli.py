@@ -31,12 +31,29 @@ app.add_typer(_costmodel_app(), name="costmodel")
 
 @app.command()
 def run(
-    aoi: str = typer.Option(..., help="Area of interest name, e.g. maramures"),
-    before: str = typer.Option(..., help="Image date before the cut (YYYY-MM-DD)"),
-    after: str = typer.Option(..., help="Image date after the cut (YYYY-MM-DD)"),
+    before: str = typer.Option(
+        ..., help="Snapshot before the cut: label (2026_05_MAI) or date (YYYY-MM[-DD])"
+    ),
+    after: str = typer.Option(..., help="Snapshot after the cut: label or date"),
+    aoi: str = typer.Option("romania", help="Area of interest name (recorded in params.json)"),
+    data_dir: Annotated[Path, typer.Option(help="Data root with curated/, snapshots/")] = Path(
+        "data"
+    ),
+    run_dir: Annotated[
+        Path | None, typer.Option(help="Run folder (default: <data_dir>/runs/<new id>)")
+    ] = None,
 ) -> None:
-    """Run the full pipeline for an AOI and window."""
-    typer.echo(f"run aoi={aoi} before={before} after={after}: not implemented")
+    """Run the full pipeline (stage 1 loss detection, stages 2-4 lookup, stage 5 cases)."""
+    import uuid
+    from datetime import UTC, datetime
+
+    from forestguard.pipeline.runner import run_pipeline
+
+    if run_dir is None:
+        rid = datetime.now(UTC).strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
+        run_dir = data_dir / "runs" / rid
+    run_pipeline(aoi, before, after, run_dir, data_dir)
+    typer.echo(f"pipeline done: {run_dir}")
 
 
 @app.command()

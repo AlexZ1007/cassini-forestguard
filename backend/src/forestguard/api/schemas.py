@@ -218,6 +218,7 @@ class StandInput(BaseModel):
     share_species_unknown: float | None = None
     dominant_species: str | None = None
     extraction_distance_m: float | None = None
+    haul_km: float | None = None
     skidding_distance_class_m: float | None = None
     harvest_year: int | None = None
     ds_code: str | None = None
@@ -292,3 +293,67 @@ class CostModelDetail(BaseModel):
     card: dict[str, Any]
     metrics: dict[str, Any]
     plots: list[str]
+
+
+# --- Comuna search + profit scan (docs/COMUNA_PROFIT_SCAN_PLAN.md) ------------------------------
+
+
+class ComuneHit(BaseModel):
+    name: str
+    county: str | None = None
+    label: str
+    lon: float
+    lat: float
+    bbox: list[float] | None = None  # [west, south, east, north]
+
+
+class ScanCellProps(BaseModel):
+    """Per-cell inputs; unknown keys are ignored."""
+
+    forest_fraction: float | None = Field(default=None, ge=0, le=1)  # default 1.0
+    skid_m: float | None = None  # -> extraction_distance_m
+    haul_km: float | None = None  # -> transport distance feature
+
+
+class ScanFeature(BaseModel):
+    type: Literal["Feature"] = "Feature"
+    id: str | None = None
+    geometry: Geometry
+    properties: ScanCellProps = Field(default_factory=ScanCellProps)
+
+
+class ScanRequest(BaseModel):
+    type: Literal["FeatureCollection"] = "FeatureCollection"
+    features: list[ScanFeature]
+    stand: StandInput | None = None
+
+
+class CostRange(BaseModel):
+    p10: float
+    p50: float
+    p90: float
+
+
+class ScanAssumptions(BaseModel):
+    timber_price_ron_m3: float
+    standing_volume_m3_ha: float
+    harvest_share: float
+
+
+class ScanItem(BaseModel):
+    id: str | None = None
+    exploit: CostRange | None = None
+    transport: CostRange | None = None
+    profit_ron_m3: CostRange | None = None
+    volume_m3: float | None = None
+    profit_total_ron: float | None = None
+    drivers: list[CostDriver] = Field(default_factory=list)
+    flags: list[str] = Field(default_factory=list)
+    terrain: dict[str, float | None] = Field(default_factory=dict)
+    error: str | None = None
+
+
+class ScanResponse(BaseModel):
+    model_ids: dict[str, str | None]
+    assumptions: ScanAssumptions
+    items: list[ScanItem]
