@@ -20,6 +20,15 @@ def _costdata_app() -> typer.Typer:
 app.add_typer(_costdata_app(), name="costdata")
 
 
+def _costmodel_app() -> typer.Typer:
+    from forestguard.costmodel.cli import app as costmodel_app
+
+    return costmodel_app
+
+
+app.add_typer(_costmodel_app(), name="costmodel")
+
+
 @app.command()
 def run(
     aoi: str = typer.Option(..., help="Area of interest name, e.g. maramures"),

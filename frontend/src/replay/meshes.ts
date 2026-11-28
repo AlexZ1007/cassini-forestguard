@@ -109,12 +109,3 @@ export function logTruckMesh(cab: Rgb): MeshData {
     for (const x of [-1.05, 1.05]) b.prism('x', x - 0.25, x + 0.25, y, 0.55, 0.55, TYRE, STEEL)
   return b.build()
 }
-
-/** A ~20 m conifer: trunk + two cones. Foliage is white so the instance colour tints it. */
-export function treeMesh(): MeshData {
-  const b = new Builder()
-  b.box(-0.4, 0.4, -0.4, 0.4, 0, 4, [120, 90, 60])
-  b.cone(3, 14, 3.6, [255, 255, 255])
-  b.cone(9, 21, 2.6, [255, 255, 255])
-  return b.build()
-}

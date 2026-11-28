@@ -39,3 +39,12 @@ split_salt = "cd-v1"
 cv_folds = 5
 min_extraction_confidence = 0.7
 cost_crosscheck_tolerance = 0.15 # deviz total / volume vs (VMT - APV price), relative
+
+[costmodel]
+# Supervised cost model (docs/COST_MODEL_PLAN.md). Env FORESTGUARD_COSTMODEL_DIR overrides models_dir.
+models_dir = "../data/costmodel/models"
+min_rows = 30                    # training refuses below this many eligible rows (unless --force)
+min_groups = 3                   # ... or fewer distinct group_os (districts)
+seed = 42
+max_area_ha = 2000               # inference: largest polygon accepted
+max_batch = 200
