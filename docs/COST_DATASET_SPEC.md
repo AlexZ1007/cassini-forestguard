@@ -1,6 +1,6 @@
 # ForestGuard – Harvesting Cost Dataset: Construction Pipeline Specification
 
-**Status:** draft v0.1 (specification only, nothing is implemented yet) · **Date:** 2026-11-28
+**Status:** draft v0.1; MVP implemented in `backend/src/forestguard/costdata` (stages 1-8, 11-13; OSM stages 9-10 not yet), see §16 · **Date:** 2026-11-28
 **Scope:** how to build and version the training dataset for two regression tasks, **forestry exploitation cost (RON/m³)** and **timber transportation cost (RON/m³)**, for Romanian forest management units (UA). Model training is out of scope.
 
 Requirement IDs in brackets (e.g. `[R-MATCH-3]`) can be referenced from code, tests and `TASKS.md`.
@@ -1031,3 +1031,22 @@ Inference scenario: a forestry district prepares a new tender; the APV and the p
 5. Does `an` denote the management-plan year or the last update?
 6. Which directorates publish itemized exploitation phases (felling/skidding/loading) separately from transport, and how consistently?
 7. Is a bare-earth DTM (e.g. national LiDAR) obtainable for a pilot area, to quantify DSM bias?
+
+---
+
+## 16. Implementation notes (MVP, 2026-11-28)
+
+Code: `backend/src/forestguard/costdata`, CLI `forestguard costdata ingest|observations|parcels|terrain|build|run|status`.
+
+| Spec | Implemented as |
+|---|---|
+| Stage 1-2 | The OCR extraction runs upstream; its CSVs (`data/CSV/seap_*.csv`) are the input. `ingest` keeps every value verbatim (`<col>_raw`), parses numbers with OCR repair (`B→8`, `g→9`, `ô→6`, `S→5`, …) and records `parse_flags` per cell. |
+| Stage 3 | `observations`: one row per lot (SUMAL APV code). Exploitation target = deviz `TOTAL IV` minus transport lines ÷ net volume (fișa: total min. value ÷ VMT). `VMT − APV price` kept as cross-check (`value_inconsistent` > 15 %). Harvest year from the APV code prefix. |
+| Stages 4-6 | `parcels`: districts resolved against the layer's district list; whole districts cached under `10_raw/arcgis`; UA polygons sharing (UP, UA, `an`) dissolved; reprojection with GDAL via rasterio. Manual overlay: `data/CSV/manual/parcel_locations.csv`. |
+| Stages 7-8 | `terrain`: GLO-30 COG tiles downloaded on demand; per observation geometry (union of its UAs) a 30 m EPSG:3844 window with 1 km halo is warped and all derivatives are computed on it, so multi-UA statistics are exact (no aggregation of percentiles). Pixel-centre rule (no exactextract); `ua_smaller_than_cell` fallback to all-touched. |
+| Stage 11-13 | `build`: version id `cd-<hash>` (no date, so identical inputs give the identical id). Training tables contain eligible rows only; `observations_all` keeps everything. |
+| Not yet | OSM access features (stages 9-10), review sheets for low-confidence cells, structured JSONL logs, locks. |
+
+Answers to §15.3 (from the live service): native CRS Web Mercator (wkid 102100, so `SHAPE__Area` is ~2.2× too large at 47° N); `maxRecordCount` 2000; 529 220 features; `an` takes the values 2017-2026; `spr` is in hectares (UA 184, OS Mara: `spr` 0.3, recomputed 0.302 ha); `directie` holds county codes (`MM`), `ocol` uses underscores (`Baia_Sprie`), `up` is a double. Not every district is present (e.g. OS Poieni, MM).
+
+The `DEM/` exports from Copernicus Browser (`DEM_(Raw)`, `Topographic`, 90 m resampled to ~580 m) are unusable as elevation: the raw export is UINT16 with values clipped at 65535 for ~99 % of land pixels. `dem.source = "file"` refuses such files; the default `glo30` downloads the 30 m tiles instead.

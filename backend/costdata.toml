@@ -1,0 +1,41 @@
+# Harvesting cost dataset pipeline (docs/COST_DATASET_SPEC.md). Paths are relative to this file.
+# Override the file with FORESTGUARD_COSTDATA_CONFIG.
+
+[paths]
+csv_dir = "../data/CSV"          # extractor output (seap_*.csv); add rows/files here
+manual_dir = "../data/CSV/manual" # human-edited overlays (parcel_locations.csv)
+root = "../data/costdata"        # pipeline outputs (10_raw ... 60_datasets)
+
+[arcgis]
+layer_url = "https://gis.mmap.ro/server/rest/services/Hosted/AS_privat_stat_2017_2026_gdb/FeatureServer/1"
+page_size = 2000                 # service maxRecordCount
+requests_per_second = 2.0
+timeout_s = 60
+max_retries = 6
+fuzzy_accept = 0.92              # district name similarity accepted automatically
+fuzzy_review = 0.80              # below this: not found
+
+[dem]
+# "glo30": Copernicus DEM GLO-30 COG tiles from AWS Open Data, downloaded on demand.
+# "file":  a local single-band elevation GeoTIFF in metres (path below).
+source = "glo30"
+glo30_url = "https://copernicus-dem-30m.s3.amazonaws.com"
+file = ""
+work_crs = "EPSG:3844"           # Stereo 70
+resolution_m = 30
+halo_m = 1000                    # context read around each parcel (relief window, edge-safe kernels)
+surface_type = "DSM"
+
+[terrain]
+version = "t1"
+slope_thresholds_deg = [10, 20, 30, 35]
+flat_slope_deg = 1.0
+manual_point_radius_m = 200      # buffer for parcel_locations.csv rows given as a point
+
+[dataset]
+deflator_base_year = 2025
+test_share_pct = 20              # districts (os_key) in the test split, by stable hash
+split_salt = "cd-v1"
+cv_folds = 5
+min_extraction_confidence = 0.7
+cost_crosscheck_tolerance = 0.15 # deviz total / volume vs (VMT - APV price), relative

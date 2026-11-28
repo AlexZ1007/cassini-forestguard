@@ -11,6 +11,15 @@ import uvicorn
 app = typer.Typer(help="ForestGuard illegal logging detection pipeline.", no_args_is_help=True)
 
 
+def _costdata_app() -> typer.Typer:
+    from forestguard.costdata.cli import app as costdata_app
+
+    return costdata_app
+
+
+app.add_typer(_costdata_app(), name="costdata")
+
+
 @app.command()
 def run(
     aoi: str = typer.Option(..., help="Area of interest name, e.g. maramures"),
