@@ -173,3 +173,53 @@ export interface RunStatus {
   created_at: string
   stages: StageStatus[]
 }
+
+// ---------------------------------------------------------------- cost-model scan
+
+export interface Quantiles {
+  p10: number
+  p50: number
+  p90: number
+}
+
+export interface ScanDriver {
+  feature: string
+  label: string
+  /** Signed RON/m³ effect of this feature on the predicted cost. */
+  impact: number
+}
+
+export interface ScanItem {
+  id: string
+  exploit: Quantiles | null
+  transport: Quantiles | null // null when no transport model is active
+  profit_ron_m3: Quantiles | null
+  volume_m3: number | null
+  profit_total_ron: number | null
+  drivers: ScanDriver[]
+  flags: string[]
+  terrain: Record<string, number | null>
+  error: string | null
+}
+
+export interface ScanAssumptions {
+  timber_price_ron_m3: number
+  standing_volume_m3_ha: number
+  harvest_share: number
+}
+
+export interface ScanRequest {
+  features: {
+    type: 'Feature'
+    id: string
+    geometry: { type: 'Polygon'; coordinates: number[][][] }
+    properties: { forest_fraction: number; skid_m: number; haul_km: number }
+  }[]
+  stand: { harvest_year: number }
+}
+
+export interface ScanResponse {
+  model_ids: Record<string, string | null>
+  assumptions: ScanAssumptions
+  items: ScanItem[]
+}

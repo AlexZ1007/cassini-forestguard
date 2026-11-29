@@ -219,7 +219,7 @@ export default function Landing() {
             autoSplit: true,
             onSplit: (self) =>
               gsap.from(self.lines, {
-                yPercent: 105,
+                yPercent: 120,
                 duration: 1.1,
                 stagger: 0.1,
                 ease: 'expo.out',
@@ -348,7 +348,7 @@ export default function Landing() {
               <span>protected cells ranked</span>
             </div>
           </div>
-          <Link to="/predictor" className="btn btn-ink reveal">
+          <Link to="/demo/predictor" className="btn btn-ink reveal">
             Open the predictor <Arrow />
           </Link>
         </div>
@@ -418,7 +418,7 @@ export default function Landing() {
       <footer className="land-foot">
         <p className="foot-title reveal-title">Start with one forest.</p>
         <div className="land-cta reveal">
-          <Link to="/predictor" className="btn btn-mint">
+          <Link to="/demo/predictor" className="btn btn-mint">
             Find profitable zones
           </Link>
           <Link to="/detector" className="btn btn-ink">

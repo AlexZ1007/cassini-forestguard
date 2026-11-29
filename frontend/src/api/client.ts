@@ -6,6 +6,8 @@ import type {
   Journey,
   RunRequest,
   RunStatus,
+  ScanRequest,
+  ScanResponse,
   VehicleTrace,
 } from './types'
 
@@ -56,9 +58,18 @@ export const api = {
       body: JSON.stringify(body),
     }),
   run: (id: string) => request<RunStatus>(`/runs/${encodeURIComponent(id)}`),
+  costScan: (body: ScanRequest, signal?: AbortSignal) =>
+    request<ScanResponse>('/costmodel/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    }),
 }
 
-export const evidencePackUrl = (id: string) => `/api/cases/${encodeURIComponent(id)}/evidence.zip`
+export const reportPdfUrl = (id: string) => `/api/cases/${encodeURIComponent(id)}/report.pdf`
+
+export const evidencePackUrl =(id: string) => `/api/cases/${encodeURIComponent(id)}/evidence.zip`
 
 /** Download the evidence pack via fetch -> blob so API errors can be shown. */
 export async function downloadEvidencePack(id: string): Promise<void> {

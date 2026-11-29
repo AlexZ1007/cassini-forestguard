@@ -9,9 +9,15 @@
 \usepackage{titlesec}
 \usepackage{setspace}
 \usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,array}
+\usepackage[font=small,labelfont=bf]{caption}
 \usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
 
 \setstretch{1.08}
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
 \setlength{\parskip}{0.6em plus 0.1em}
 \setlength{\parindent}{0pt}
 \emergencystretch=3em
@@ -49,13 +55,15 @@
 \end{center}
 \vspace{-0.4em}
 {\small\setlength{\leftskip}{1.2cm}\setlength{\rightskip}{1.2cm}\setlength{\parindent}{0pt}\setlength{\parskip}{0.5em}
-Illegal logging creates environmental, economic, and security-related risks, particularly in border regions where illegally harvested timber can be rapidly transported across national boundaries. ForestGuard is a geospatial decision-support platform designed to identify suspected illegal forest loss, reconstruct probable timber transportation chains, and assess the economic potential of forest areas. The system combines satellite imagery, forestry permits, vehicle movement data, toll records, wood-deposit locations, terrain data, road-network information, and machine-learning methods.
+Illegal logging creates environmental, economic, and security-related risks, particularly in border regions where illegally harvested timber can be rapidly transported across national boundaries. ForestGuard is a geospatial decision-support platform designed to identify suspected illegal forest loss, reconstruct probable timber transportation chains, and estimate harvesting profitability in forest areas. The system combines satellite imagery, forestry permits, vehicle movement data, toll records, wood-deposit locations, terrain data, road-network information, and machine-learning methods.
 
-The proposed methodology is organised into two integrated modules. Module~A detects forest-loss areas, checks their association with legal permits, identifies vehicles that may have visited the affected locations, detects stops at deposits or border crossings, and reconstructs possible timber journeys as graph-based cases. Module~B evaluates the economic potential of forest zones using environmental, accessibility, market, legal-risk, and terrain-related variables. The platform uses Python, FastAPI, DuckDB, GeoParquet, Cloud-Optimised GeoTIFF files, React, MapLibre~GL, and deck.gl.
+Its forest-monitoring layer divides the territory into spatial tiles, restricts the analysis to a forest reference mask derived from 2024 Copernicus Land Monitoring Service products, and compares monthly Sentinel-2 composites using the NDVI and NBR spectral indices.
 
-ForestGuard is designed as an on-demand, reproducible, and explainable system. Its current repository includes a functional project structure, mock cases, synthetic vehicle data generation, and specifications for the complete analytical pipeline. The methodology can support authorities, researchers, and forest-management stakeholders by prioritising locations that require investigation and by visualising the relationship between forest loss, transport activity, deposits, and border crossings.
+The proposed methodology is organised into two integrated modules. Module~A detects forest-loss areas, checks their association with legal permits, identifies vehicles that may have visited the affected locations, detects stops at deposits or border crossings, and reconstructs possible timber journeys as graph-based cases. Module~B uses machine-learning models, currently trained on synthetic data, to estimate harvesting and timber-transport costs from terrain, forest-stand, and accessibility variables, and derives an indicative profit for each forest zone. The platform uses Python, FastAPI, DuckDB, GeoParquet, Cloud-Optimised GeoTIFF files, React, MapLibre~GL, and deck.gl.
 
-\textbf{Keywords:} illegal logging, remote sensing, Copernicus, GIS, timber trafficking, machine learning, forest monitoring, spatial analysis.
+ForestGuard is designed as an on-demand, reproducible, and explainable system. The current prototype includes a functional project structure, mock cases, synthetic vehicle data generation, and specifications for the complete analytical pipeline. The methodology can support authorities, researchers, and forest-management stakeholders by prioritising locations that require investigation and by visualising the relationship between forest loss, transport activity, deposits, and border crossings.
+
+\textbf{Keywords:} illegal logging, remote sensing, Copernicus, NDVI, NBR, forest mask, GIS, timber trafficking, machine learning, forest monitoring, spatial analysis.
 \par}
 
 
@@ -68,7 +76,7 @@ Illegal logging remains a major challenge for environmental protection, biodiver
 
 ForestGuard addresses this challenge by integrating heterogeneous geospatial and administrative data into a single analytical workflow. The project focuses on a Romanian border county, such as Maramureș or Suceava, and aims to reconstruct the potential path of timber from the suspected cut area to deposits, other vehicles, and border crossings.
 
-The platform has two interconnected purposes. First, it identifies and prioritises suspected illegal logging and timber-trafficking cases. Second, it estimates the economic potential of forest zones by combining natural-resource characteristics with terrain, accessibility, market, legal-risk, and conservation constraints. The two modules support each other: illegal-logging activity becomes a risk variable in the economic model, while economically valuable forest zones can be prioritised for monitoring and protection.
+The platform has two interconnected purposes. First, it identifies and prioritises suspected illegal logging and timber-trafficking cases. Second, it estimates the economic potential of forest zones by combining predicted harvesting and transport costs with an assumed timber price, while excluding mapped protected areas. The two modules are complementary: economically valuable forest zones can be prioritised for monitoring and protection.
 
 %---------------------------------------------------------------
 \section{Methodology}
@@ -83,25 +91,87 @@ The system is designed for on-demand execution rather than continuous streaming.
 
 ForestGuard integrates both real and synthetic datasets.
 
-Real geospatial data include Sentinel-2 Level-2A optical imagery~\cite{drusch2012}, Sentinel-1 SAR imagery, Copernicus Land Monitoring Service Tree Cover Density data, Copernicus DEM elevation data~\cite{copdem}, OpenStreetMap road and border-crossing data, SUMAL forestry permits, protected-area boundaries, and available information about timber-processing facilities.
+Real geospatial data include Sentinel-2 Level-2A optical imagery~\cite{drusch2012}, Sentinel-1 SAR imagery, Copernicus Land Monitoring Service (CLMS) Tree Cover Density and Forest Type data, Copernicus DEM elevation data~\cite{copdem}, OpenStreetMap road and border-crossing data, SUMAL forestry permits, protected-area boundaries, and available information about timber-processing facilities.
 
-Synthetic datasets are used where real vehicle telemetry cannot be processed for privacy or availability reasons. These include tachograph records, toll-passage records, vehicle registries, and controlled timber-transport scenarios. Synthetic data are generated with a fixed seed to ensure repeatability.
+Synthetic datasets are used where real vehicle telemetry cannot be processed for privacy or availability reasons. These include tachograph records, toll-passage records, vehicle registries, and controlled timber-transport scenarios. The training data of the Module~B cost models are also synthetic (Section~\ref{sec:moduleb}). The live forest-value map additionally uses the Sentinel-2 10~m land-cover product by Esri and Impact Observatory. Synthetic data are generated with a fixed seed to ensure repeatability.
 
 The data are converted from CSV or source raster formats into efficient analytical formats. Tabular and vector data are stored as Parquet or GeoParquet, while satellite products are stored as GeoTIFF files. This design allows fast spatial and temporal filtering and reduces the need for a conventional database server.
 
+%---------------------------------------------------------------
+\subsection{Satellite forest-monitoring layer}
+
+National-scale monitoring of forest dynamics requires a workflow that separates real canopy change from the natural variation of other vegetation. The monitoring layer therefore proceeds in four steps: spatial tiling, construction of a forest reference mask, monthly compositing, and multitemporal index comparison.
+
+\subsubsection*{Spatial tiling and co-registration}
+
+Processing a large territory from high-resolution satellite data requires substantial memory and computation. The area of interest is therefore divided into a regular grid of rectangular tiles of about $100 \times 100$~km, with a slight overlap at the edges to prevent discontinuities when the mosaic is assembled. Each tile can be downloaded, processed, and checked independently before the national layer is reassembled.
+
+All CLMS reference data and monthly Sentinel-2 acquisitions are aligned to a common pixel grid in the metric European projection ETRS89-LAEA (EPSG:3035). This gives pixel-to-pixel correspondence between dates and allows areas to be computed directly in square metres and hectares. Although the Sentinel-2 bands used here have native resolutions of 10--20~m~\cite{drusch2012}, the national snapshots are currently produced on a 100~m grid, so that one pixel represents one hectare.
+
+\subsubsection*{Forest reference mask}
+
+A major difficulty in vegetation remote sensing is the spectral confusion between forests and open ecosystems. Without prior spatial filtering, crop harvesting, grassland mowing, or the drying of herbaceous vegetation in plains and steppe areas causes abrupt index decreases and large numbers of false alarms: a wheat field harvested in July or a drought-stricken steppe can resemble a clearing.
+
+The reference mask is built from the 2024 CLMS forest products (Tree Cover Density and Forest Type). Only pixels with a tree-cover density of at least 30\% are retained. The classified tiles are merged into one continuous national layer in which forest pixels are marked as valid and the remaining territory is excluded as NoData. This mask is applied to every monthly Sentinel-2 snapshot, so that non-forest land, including arable fields, pastures, and steppe, is removed before any comparison.
+
+\subsubsection*{Monthly composites}
+
+For each analysed month, atmospherically corrected Level-2A surface reflectance is filtered pixel by pixel with the Scene Classification Layer (SCL). Only observations classified as vegetation, non-vegetated surface, or unclassified are retained, which excludes pixels classified as cloud, cloud shadow, snow, or water. The index values of the retained observations are averaged. Forest pixels that remain empty are filled, where possible, from a time window extended by 10~days on each side.
+
+\subsubsection*{Spectral indices}
+
+Two complementary indices, the Normalized Difference Vegetation Index (NDVI)~\cite{rouse1974} and the Normalized Burn Ratio (NBR)~\cite{key2006}, are computed for every monthly composite and stored as separate raster bands:
+\begin{align}
+  \mathrm{NDVI} &= \frac{B08 - B04}{B08 + B04} \\
+  \mathrm{NBR}  &= \frac{B08 - B12}{B08 + B12}
+\end{align}
+where $B04$ is the red, $B08$ the near-infrared, and $B12$ the short-wave infrared Sentinel-2 band. Table~\ref{tab:indices} summarises their roles.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Spectral indices used for forest monitoring.}
+\label{tab:indices}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Index} & \textbf{Physical sensitivity} & \textbf{Role in change detection} \\
+\midrule
+NDVI (band 1) & Photosynthetic vigour, chlorophyll content, and green-foliage density. & Follows seasonal development, such as spring leaf-out, and signals the loss of green leaf mass. \\
+\addlinespace
+NBR (band 2) & Canopy and soil moisture, woody structure, and bare-soil exposure. & Highly sensitive to logging, clear-cuts, and windthrow; less affected by slight variations in greenness. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Figure~\ref{fig:mosaic} shows the spatial extent of the forest-masked national mosaic, in which the Carpathian arc and the Apuseni Mountains stand out.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth]{figures/forest_mosaic_romania.png}
+\caption{Visualisation of the forest-masked Sentinel-2 mosaic of Romania. White areas have no displayed forest data; the colours are a display rendering rather than a calibrated scale. One central tile was missing from the source export. It was filled with AI-generated imagery, colour-matched to its surroundings, for visual continuity only. The filled area contains no measurements and must not be interpreted as satellite data.}
+\label{fig:mosaic}
+\end{figure}
+
+%---------------------------------------------------------------
 \subsection{Module A: Illegal logging and timber-journey reconstruction}
 
 Module~A consists of five sequential analytical stages.
 
 \subsubsection*{Stage 1: Forest-loss detection}
 
-Forest-loss detection compares satellite observations collected before and after a selected period. The primary method uses the Normalized Difference Vegetation Index~\cite{rouse1974}:
-\begin{equation}
-  \mathrm{NDVI} = \frac{B08 - B04}{B08 + B04}
-\end{equation}
-where $B08$ is the near-infrared Sentinel-2 band and $B04$ is the red band. A pixel is considered a possible forest-loss pixel when it had a sufficiently high initial vegetation index and a significant negative NDVI change.
+Forest-loss detection applies image differencing to two masked monthly snapshots, an earlier one ($t_1$) and a later one ($t_2$):
+\begin{align}
+  \Delta\mathrm{NDVI} &= \mathrm{NDVI}(t_2) - \mathrm{NDVI}(t_1) \\
+  \Delta\mathrm{NBR}  &= \mathrm{NBR}(t_2) - \mathrm{NBR}(t_1)
+\end{align}
+Values close to zero indicate stable forest. Positive values can reflect normal canopy development between spring and summer, particularly at high altitude, while strongly negative values indicate a sudden decrease in biomass and forest cover.
 
-Cloud, shadow, and snow pixels are excluded using Sentinel-2 Scene Classification Layer information. If cloud cover is excessive or the analysis occurs during winter months, the system uses Sentinel-1 SAR backscatter as an alternative source~\cite{reiche2018}. Forest-loss candidates are cleaned through morphological operations, transformed into polygons, and filtered according to a minimum area threshold.
+To suppress noise from temporary water stress or residual atmospheric effects, a pixel with data on both dates is marked as a loss candidate only when both indices fall sharply and the later vegetation value is low:
+\begin{equation}
+  \Delta\mathrm{NDVI} < -0.25 \;\wedge\; \Delta\mathrm{NBR} < -0.20 \;\wedge\; \mathrm{NDVI}(t_2) < 0.50
+\end{equation}
+These are the current configurable defaults, which still require calibration against confirmed field cases. The classification is binary (candidate or not). Candidates are grouped by 8-connectivity, groups smaller than three pixels (3~ha on the 100~m grid) are discarded as noise, and the remaining groups are converted into polygons. The polygons locate the decrease in forest cover, and their summed area, computed in a metric projection, estimates the surface affected between the two months.
+
+For periods with excessive cloud cover, including winter months, the design foresees Sentinel-1 SAR backscatter as an alternative source~\cite{reiche2018}.
 
 Each detected loss area stores its geometry, area, observation dates, detection method, vegetation or radar change, and confidence value.
 
@@ -132,28 +202,93 @@ The final stage represents the evidence as a directed graph. Nodes represent ris
 The algorithm searches for temporally valid paths from a suspected cut area toward deposits and borders. Journey confidence is calculated from evidence such as the duration of the vehicle stop, toll-data consistency, and hand-off probability. A severity score is assigned to every case using factors including forest-loss area, permit classification, route confidence, border involvement, unregistered deposits, and telemetry inconsistencies.
 
 \subsection{Module B: Forest economic-potential assessment}
+\label{sec:moduleb}
 
-Module~B estimates the expected annual net economic value of forest zones. The area of interest is divided into grid cells, normally $500 \times 500$~m. Cells with insufficient forest cover are excluded.
+Module~B estimates the cost of harvesting and transporting timber from a forest zone and derives an indicative profit. The user selects a locality or a point on the map and a search radius. The surrounding area is divided into cells of about $500 \times 500$~m. Cells with less than 25\% tree cover and cells inside protected areas mapped in OpenStreetMap are excluded. At most 200 of the remaining cells, those with the highest forest share, are sent to the models.
 
-The model combines the following feature groups:
-\begin{itemize}[nosep]
-  \item forest structure, including tree-cover density, forest share, leaf type, canopy characteristics, and NDVI trends;
-  \item terrain variables, including elevation, slope, aspect, and ruggedness;
-  \item accessibility indicators, including distance to roads, deposits, processing facilities, and border crossings;
-  \item market variables, including timber prices, species composition, and local harvest activity;
-  \item legal and environmental constraints, including protected-area coverage;
-  \item illegal-logging risk indicators generated by Module~A.
-\end{itemize}
+\subsubsection*{Cost models}
 
-The prediction target is annual net timber value, expressed in EUR per hectare per year. The intended model class is gradient-boosted decision trees, using LightGBM~\cite{ke2017} where available or a scikit-learn fallback. Separate models are trained for the P10, P50, and P90 quantiles, allowing the system to express prediction uncertainty.
+Two regression models predict costs in RON per cubic metre. Both use the histogram-based gradient boosting implementation in scikit-learn (\texttt{HistGradientBoostingRegressor})~\cite{pedregosa2011}. Their inputs are listed in Table~\ref{tab:costfeatures}.
 
-Spatial block cross-validation~\cite{roberts2017} is used instead of random splitting. This method ensures that nearby samples do not appear in both training and validation subsets, reducing the risk of overly optimistic performance estimates caused by spatial autocorrelation. The evaluation includes the coefficient of determination, mean absolute error, root mean square error, prediction-interval coverage, and comparison with a baseline model.
+\begin{table}[htbp]
+\centering\small
+\caption{Input features of the two cost models.}
+\label{tab:costfeatures}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Model and group} & \textbf{Features} \\
+\midrule
+Harvesting: terrain & Mean elevation, mean slope, 90th-percentile slope, share of the area steeper than 30 degrees, terrain ruggedness, and northness, derived from the Copernicus DEM~\cite{copdem}. \\
+\addlinespace
+Harvesting: forest stand & Volume per hectare, dominant species, and the shares of resinous species, beech, oak, other hardwoods, and soft broadleaves. \\
+\addlinespace
+Harvesting: logistics and time & Extraction distance, skidding-distance class, and harvest year. \\
+\addlinespace
+Transport & Haul distance in kilometres. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+For each model, the central estimate (P50) is fitted with a squared-error loss, while two further models with a quantile loss give the P10 and P90 bounds. All are fitted to the logarithm of the cost, and the three outputs are sorted so that the interval is consistently ordered. The trees have a maximum depth of 3, with a learning rate of 0.05, 300 boosting iterations, and an L2 regularisation of 1.0.
+
+The live map has no stand inventories. For each cell it supplies the terrain features, the distance to the nearest OpenStreetMap road or forest track as the extraction distance, and the current year. The transport model receives the straight-line distance to the nearest mapped sawmill, or an approximation based on road distance when no sawmill is mapped nearby. Species, species shares, volume per hectare, and skidding-distance class are passed as missing values. The accuracy reported below therefore cannot be assumed to apply to live predictions.
+
+\subsubsection*{Training and evaluation}
+
+The training dataset is \textbf{synthetic}. It contains 1\,500 harvesting lots generated with a fixed seed from a known cost formula, calibrated to the median of real cost-sheet records. The data are split by forest district into 1\,197 training and 303 test rows. For each task, a median baseline, ridge regression, and gradient boosting are compared with five-fold district-grouped cross-validation~\cite{roberts2017}, and the candidate with the lowest mean absolute error (MAE) is selected. Gradient boosting was selected for both tasks. The test rows are not used for selection. Table~\ref{tab:costresults} gives the test results.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Test results of the cost models on synthetic data (303 rows). MAE is in RON per cubic metre.}
+\label{tab:costresults}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}Xccccc@{}}
+\toprule
+\textbf{Model} & \textbf{MAE} & \textbf{Baseline MAE} & \textbf{MAE reduction} & \textbf{$R^2$} & \textbf{P10--P90 coverage} \\
+\midrule
+Harvesting & 22.95 & 31.29 & 26.6\% & 0.42 & 71.6\% \\
+Transport & 2.96 & 10.45 & 71.7\% & 0.87 & 79.2\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The nominal coverage of the P10--P90 interval is 80\%, so the harvesting interval is narrower than it should be. Because the data come from a known formula, these results show how well the models recover that formula. They do not measure accuracy on real harvesting costs.
+
+\subsubsection*{Profit estimate and ranking}
+
+The profit per cubic metre is calculated as
+\begin{equation}
+  \mathrm{Profit} = \mathrm{Price} - \mathrm{Cost}_{\mathrm{harvest}} - \mathrm{Cost}_{\mathrm{transport}}
+\end{equation}
+The timber price is not predicted; it is fixed at 330~RON/m$^3$. The harvested volume of a cell is estimated from its forest area, an assumed standing volume of 280~m$^3$/ha, and an assumed harvested share of 25\%. Cells are ranked by their total central profit. The low and high profit estimates subtract the P90 and P10 costs, respectively. Because the cost bounds are simply added, this range is indicative rather than a calibrated P10--P90 interval for profit. If the cost model is unavailable, the map displays a warning and falls back to a transparent heuristic score.
+
+\subsection{File formats and processing tools}
+
+File formats are chosen to preserve geospatial integrity, limit storage, and remain compatible with both GIS software such as QGIS and Python libraries such as \texttt{rasterio} and \texttt{numpy} (Table~\ref{tab:formats}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{Main file formats and tools in the forest-monitoring workflow.}
+\label{tab:formats}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Format or tool} & \textbf{Role} & \textbf{Rationale} \\
+\midrule
+GeoTIFF, Float32 (NoData $=-9999$) & Masked monthly NDVI and NBR layers and the 2024 reference mosaic. & Stores projection, resolution, and coordinates in the file; supports multiple bands and lossless LZW compression. \\
+\addlinespace
+Binary GeoTIFF, UInt8 (NoData $=255$) & Change maps for GIS inspection ($0$ stable, $1$ decrease). & One quarter of the uncompressed size of Float32; loads quickly in QGIS, where zero can be made transparent. \\
+\addlinespace
+GDAL Virtual Raster (VRT) & Rapid assembly and checking of the tile mosaic. & An XML reference file that links tiles without duplicating large volumes of data before the final export. \\
+\addlinespace
+Python scripts & Automated mosaicking, differencing, and area calculation. & Make calculations reproducible, reduce manual errors, and allow rapid testing of NDVI and NBR thresholds. \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \subsection{Explainability, reproducibility, and privacy}
 
 ForestGuard is designed to preserve traceability. Each analytical run records the input area, time interval, configuration values, generated outputs, and stage-level status. Each suspected case can be traced back to its loss polygon, relevant permits, candidate vehicles, stops, toll checks, and journey graph.
 
-Economic-potential predictions include feature importance and SHAP-based drivers~\cite{lundberg2017}, allowing users to understand why a specific area received a high or low score. The system also flags predictions outside the training-data distribution and areas affected by protected-area constraints.
+Cost predictions are accompanied by local drivers, each computed as the change in the central estimate when an available feature is replaced by its training median. Model evaluation also reports permutation feature importance. The system flags predictions whose inputs fall outside the training ranges. Protected-area exclusion depends on the completeness and availability of OpenStreetMap data; the interface warns when the check could not be performed.
 
 The project avoids using personal vehicle and driver information in the analytical telemetry layer. Synthetic identifiers are used for tachograph and toll data, while sensitive fields from real permit data should be pseudonymised during import.
 
@@ -164,24 +299,23 @@ The main analytical output of Module~A is a ranked list of suspected illegal-log
 
 The system also supports a visual journey replay. This presentation begins with satellite-based forest-loss detection, continues with permit classification, and then animates vehicle movements, stops, deposits, and border crossings. The replay improves the interpretability of complex evidence chains for non-technical users.
 
-Module~B produces a forest-value map with expected net value, uncertainty intervals, risk-adjusted scores, and explanatory drivers for each analysed cell. Forest zones can be compared according to their estimated economic potential, harvestable area, environmental constraints, distance to infrastructure, and suspected illegal-logging risk.
+Module~B produces a forest-value map with predicted costs, an indicative profit and its range, estimated volume, and explanatory drivers for each scored cell. Forest zones can be compared according to their estimated profit, forest share, slope, and distance to infrastructure, with mapped protected areas excluded.
 
 The proposed validation strategy includes controlled synthetic scenarios. These scenarios represent known situations such as an illegal cut followed by transport to a deposit and then to a border, a partially permitted cut linked to an unregistered deposit, and a route with a tachograph gap detectable through toll data. Such scenarios enable acceptance testing before large-scale deployment with operational data.
 
-At the present development stage, the repository documents mock cases and synthetic scenarios for the alert pipeline. Therefore, the system should be interpreted as a decision-support prototype rather than as a validated enforcement instrument. Real-world performance must be evaluated through field verification, legal permit audits, expert review, and comparison with confirmed illegal-logging events.
+At the present development stage, the project documents mock cases and synthetic scenarios for the alert pipeline. Therefore, the system should be interpreted as a decision-support prototype rather than as a validated enforcement instrument. Real-world performance must be evaluated through field verification, legal permit audits, expert review, and comparison with confirmed illegal-logging events.
 
 %---------------------------------------------------------------
 \section{Conclusions}
 
 ForestGuard proposes an integrated methodology for identifying suspected illegal logging and reconstructing potential timber-trafficking journeys. Its main contribution is the combination of satellite-based forest-loss detection, permit verification, mobility analysis, deposit matching, border-event detection, and graph-based journey reconstruction within a single reproducible geospatial workflow.
 
-The platform also extends beyond detection by estimating forest economic potential. This second component can help stakeholders compare forest zones while taking terrain, accessibility, market conditions, protected areas, and illegal-logging risk into account.
+At the monitoring level, spatial tiling, a 2024 forest reference mask, and combined NDVI--NBR differencing on a common EPSG:3035 grid provide a coherent and scalable basis for locating and quantifying forest change. Excluding non-forest land before comparison removes a major source of false alarms, although detected differences remain candidates until they are verified.
 
-The methodology is appropriate for pilot studies in Romanian border regions and can be extended to other areas where satellite imagery, forestry permits, transport evidence, and spatial infrastructure data are available. Future work should focus on validating the detection thresholds with confirmed field cases, integrating real-time or higher-quality transport data where legally permitted, expanding the training dataset for the economic model, and measuring end-to-end performance on realistic operational workloads.
+The platform also extends beyond detection by estimating forest economic potential. This second component can help stakeholders compare forest zones while taking terrain, accessibility, and mapped protected areas into account, under stated price and volume assumptions.
 
+The methodology is appropriate for pilot studies in Romanian border regions and can be extended to other areas where satellite imagery, forestry permits, transport evidence, and spatial infrastructure data are available. Future work should focus on validating the detection thresholds with confirmed field cases, integrating real-time or higher-quality transport data where legally permitted, replacing the synthetic training data of the cost models with real harvesting records, supplying stand data to the live map, and measuring end-to-end performance on realistic operational workloads.
 
-\bigskip
-\noindent\textbf{Repository analysed:} \url{https://github.com/AlexZ1007/cassini-forestguard}
 
 %---------------------------------------------------------------
 \clearpage
@@ -207,10 +341,10 @@ M.~C. Hansen, P.~V. Potapov, R.~Moore, M.~Hancher, S.~A. Turubanova, A.~Tyukavin
 \newblock \emph{Science}, 342(6160):850--853, 2013.
 \newblock \href{https://doi.org/10.1126/science.1244693}{doi:10.1126/science.1244693}.
 
-\bibitem{ke2017}
-G.~Ke, Q.~Meng, T.~Finley, T.~Wang, W.~Chen, W.~Ma, Q.~Ye, and T.-Y. Liu.
-\newblock LightGBM: A highly efficient gradient boosting decision tree.
-\newblock In \emph{Advances in Neural Information Processing Systems 30 (NIPS 2017)}, pages 3146--3154, 2017.
+\bibitem{key2006}
+C.~H. Key and N.~C. Benson.
+\newblock Landscape assessment (LA): Sampling and analysis methods.
+\newblock In \emph{FIREMON: Fire Effects Monitoring and Inventory System}, General Technical Report RMRS-GTR-164-CD, USDA Forest Service, Rocky Mountain Research Station, 2006.
 
 \bibitem{knorn2012}
 J.~Knorn, T.~Kuemmerle, V.~C. Radeloff, A.~Szabo, M.~Mindrescu, W.~S. Keeton, I.~Abrudan, P.~Griffiths, V.~Gancz, and P.~Hostert.
@@ -218,10 +352,10 @@ J.~Knorn, T.~Kuemmerle, V.~C. Radeloff, A.~Szabo, M.~Mindrescu, W.~S. Keeton, I.
 \newblock \emph{Biological Conservation}, 146(1):204--212, 2012.
 \newblock \href{https://doi.org/10.1016/j.biocon.2011.12.020}{doi:10.1016/j.biocon.2011.12.020}.
 
-\bibitem{lundberg2017}
-S.~M. Lundberg and S.-I. Lee.
-\newblock A unified approach to interpreting model predictions.
-\newblock In \emph{Advances in Neural Information Processing Systems 30 (NIPS 2017)}, pages 4765--4774, 2017.
+\bibitem{pedregosa2011}
+F.~Pedregosa, G.~Varoquaux, A.~Gramfort, V.~Michel, B.~Thirion, O.~Grisel, M.~Blondel, P.~Prettenhofer, R.~Weiss, V.~Dubourg, J.~Vanderplas, A.~Passos, D.~Cournapeau, M.~Brucher, M.~Perrot, and E.~Duchesnay.
+\newblock Scikit-learn: Machine learning in Python.
+\newblock \emph{Journal of Machine Learning Research}, 12:2825--2830, 2011.
 
 \bibitem{raasveldt2019}
 M.~Raasveldt and H.~M{\"u}hleisen.

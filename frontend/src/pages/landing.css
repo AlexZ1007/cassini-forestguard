@@ -118,7 +118,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  font-family: var(--serif);
+  font-family: var(--title-font);
   font-weight: 400;
   font-size: clamp(5rem, 13.4vw, 15rem);
   line-height: 0.86;
@@ -325,8 +325,13 @@
   font-family: var(--serif);
   font-weight: 400;
   font-size: clamp(3rem, 6.6vw, 6rem);
-  line-height: 0.95;
+  line-height: 1.05;
   letter-spacing: -0.03em;
+}
+/* SplitText clips each line to its box: leave room for descenders without adding space between lines. */
+.reveal-title > div {
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
 }
 .product-lede {
   margin: 0;

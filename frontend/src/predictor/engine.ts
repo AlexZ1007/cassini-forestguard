@@ -9,6 +9,7 @@
 //   - protection     : OSM protected areas exclude cells outright
 //   - illegal risk   : ForestGuard loss detections within 2 km
 // The score is a 0–100 rank within the selected area, as in SPECS E3.1.
+import type { ScanAssumptions, ScanItem } from '../api/types'
 import { haversine } from '../map/roads'
 import { TERRAIN_TILES } from '../map/styles'
 
@@ -38,6 +39,8 @@ export interface Cell {
   net: number
   score: number // 0..100 within the area, 0 when not scored
   drivers: Driver[]
+  /** Cost-model result for this cell, when the scan endpoint answered. */
+  model?: ScanItem
 }
 
 export interface Sawmill {
@@ -54,6 +57,8 @@ export interface Analysis {
   protectedCount: number
   sources: { roads: number; protectedAreas: number; demTiles: number; landCover: boolean }
   warnings: string[]
+  /** Set once the cells were scored by the cost model; null while only the heuristic applies. */
+  scan?: { modelIds: Record<string, string | null>; assumptions: ScanAssumptions; scanned: number } | null
 }
 
 export interface LossZone {
@@ -254,9 +259,40 @@ interface OsmContext {
   sawmills: Sawmill[]
 }
 
-async function overpass(query: string, signal: AbortSignal, timeoutMs: number): Promise<OsmElement[]> {
+/** How long a server that was rate limiting or overloaded is moved to the back of the line. */
+const COOLDOWN_MS = 60_000
+const RETRY_DELAY_MS = 5_000
+const CACHE_SIZE = 40
+
+const coolUntil = new Map<string, number>()
+const answers = new Map<string, OsmElement[]>()
+let queue: Promise<unknown> = Promise.resolve()
+
+const wait = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const done = () => {
+      window.clearTimeout(timer)
+      signal.removeEventListener('abort', done)
+      resolve()
+    }
+    const timer = window.setTimeout(done, ms)
+    signal.addEventListener('abort', done)
+  })
+
+async function askOverpass(query: string, signal: AbortSignal, timeoutMs: number): Promise<OsmElement[]> {
   let last = 'no Overpass server answered'
-  for (const url of OVERPASS) {
+  // Healthy servers first; cooling ones stay as a last resort.
+  const cooling = (url: string) => Math.max(0, (coolUntil.get(url) ?? 0) - Date.now())
+  const urls = [...OVERPASS].sort((a, b) => cooling(a) - cooling(b))
+  let limited: string | null = null
+  // One attempt per server, then one delayed retry on a server that answered 429.
+  for (let i = 0; i <= urls.length; i++) {
+    let url = urls[i]
+    if (i === urls.length) {
+      if (!limited) break
+      await wait(RETRY_DELAY_MS, signal)
+      url = limited
+    }
     if (signal.aborted) break
     const ac = new AbortController()
     const stop = () => ac.abort()
@@ -266,16 +302,22 @@ async function overpass(query: string, signal: AbortSignal, timeoutMs: number): 
       const res = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: query }), signal: ac.signal })
       if (!res.ok) {
         last = `HTTP ${res.status}`
+        if (res.status === 429) limited ??= url
+        if (res.status === 429 || res.status >= 500) coolUntil.set(url, Date.now() + COOLDOWN_MS)
         continue
       }
       const body = (await res.json()) as { elements?: OsmElement[]; remark?: string }
-      if (!body.elements) {
+      // A query that runs out of time or memory still answers 200, with partial data and a remark.
+      if (!body.elements || body.remark?.includes('runtime error')) {
         last = body.remark ?? 'empty answer'
         continue
       }
+      coolUntil.delete(url)
       return body.elements
     } catch {
-      last = ac.signal.aborted && !signal.aborted ? 'timed out' : 'network error'
+      if (signal.aborted) break
+      last = ac.signal.aborted ? 'timed out' : 'network error'
+      coolUntil.set(url, Date.now() + COOLDOWN_MS)
     } finally {
       window.clearTimeout(timer)
       signal.removeEventListener('abort', stop)
@@ -283,6 +325,24 @@ async function overpass(query: string, signal: AbortSignal, timeoutMs: number): 
   }
   if (signal.aborted) throw new DOMException('aborted', 'AbortError')
   throw new Error(`OpenStreetMap query failed (${last})`)
+}
+
+/**
+ * Cached, one-at-a-time access to Overpass: the public servers give each IP very few slots
+ * and answer 429 to parallel queries. A run aborted while waiting never sends its request.
+ */
+function overpass(query: string, signal: AbortSignal, timeoutMs: number): Promise<OsmElement[]> {
+  const job = queue.then(async () => {
+    if (signal.aborted) throw new DOMException('aborted', 'AbortError')
+    const hit = answers.get(query)
+    if (hit) return hit
+    const els = await askOverpass(query, signal, timeoutMs)
+    answers.set(query, els)
+    if (answers.size > CACHE_SIZE) answers.delete(answers.keys().next().value!)
+    return els
+  })
+  queue = job.catch(() => {})
+  return job
 }
 
 /** Joins open member ways of a multipolygon into closed rings. */

@@ -2,9 +2,13 @@
    Two surfaces: a light editorial landing page and dark operations screens (map-first). */
 
 :root {
-  --serif: 'DM Serif Display', 'Iowan Old Style', Georgia, serif;
-  --sans: 'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace;
+  /* Fraunces everywhere */
+  --app-font: 'Fraunces', Georgia, serif;
+  --serif: var(--app-font);
+  --sans: var(--app-font);
+  --mono: var(--app-font);
+  /* only the big hero title on the landing page */
+  --title-font: 'DM Serif Display', 'Iowan Old Style', Georgia, serif;
 
   /* light surface */
   --paper: #eef1ec;
@@ -93,6 +97,19 @@ h3 {
 }
 p {
   text-wrap: pretty;
+}
+
+/* MapLibre's stylesheet sets its own face on the map container, controls and popups */
+:root .maplibregl-map,
+:root .maplibregl-popup {
+  font-family: var(--sans);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 button {
@@ -1171,6 +1188,99 @@ input[type='range'] {
   line-height: 1.5;
 }
 
+.zone-total {
+  grid-row: 1 / span 3;
+  font-size: 0.95rem;
+  font-weight: 400;
+  white-space: nowrap;
+  color: var(--zone);
+}
+.zone-name small {
+  color: var(--text-3);
+  font-size: 0.74rem;
+}
+.detail-note {
+  margin: 12px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+.detail-flags {
+  padding: 8px 0 0 16px;
+}
+.scale-note {
+  max-width: 220px;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--text-3);
+}
+
+.comune-search {
+  margin-top: 16px;
+  display: grid;
+  gap: 6px;
+  font-size: 0.88rem;
+  color: var(--text-2);
+}
+.comune-box {
+  position: relative;
+}
+.comune-box input {
+  width: 100%;
+  padding: 9px 34px 9px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: var(--panel-raise);
+  color: var(--text);
+  font: inherit;
+}
+.comune-box input:focus-visible {
+  outline: 2px solid var(--zone);
+  outline-offset: 1px;
+}
+.comune-spin {
+  position: absolute;
+  right: 11px;
+  top: 11px;
+}
+.comune-list {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border-radius: var(--r-md);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: #232624;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  max-height: 260px;
+  overflow-y: auto;
+}
+.comune-list[hidden] {
+  display: none;
+}
+.comune-list li {
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: var(--text);
+  cursor: pointer;
+}
+.comune-list li.active {
+  background: rgb(255 159 28 / 0.18);
+}
+.comune-msg {
+  margin: 0;
+  min-height: 1.2em;
+  font-size: 0.8rem;
+  color: var(--text-3);
+}
+.comune-error {
+  color: #ffb4a8;
+}
+
 .hint-chip {
   position: absolute;
   z-index: 10;
@@ -1634,4 +1744,12 @@ input[type='range'] {
   .btn:hover {
     transform: none;
   }
+}
+
+/* detector: start the guided run demo */
+.view-run {
+  position: absolute;
+  z-index: 10;
+  left: 16px;
+  top: 136px;
 }

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import type { CaseDetail, Journey } from '../api/types'
 import { useCase, useRoadJourney } from '../api/hooks'
 import { ErrorBox } from '../components/Status'
 import { createClock, useClockValue, type Clock } from '../replay/clock'
 import JourneyMap, { type CameraRequest } from '../replay/JourneyMap'
 import { activeLeg, buildModel, formatClock, type ReplayEvent, type ReplayModel } from '../replay/model'
+import './demo.css'
 
 const SPEEDS = [0.5, 1, 2, 4]
 const DOCK_WIDTH = 392
@@ -31,9 +32,9 @@ function fraction(t: number, a: number, b: number) {
   return Math.min(1, Math.max(0, (t - a) / (b - a)))
 }
 
-function Shell({ caseId, children }: { caseId: string; children: React.ReactNode }) {
+function Shell({ caseId, demo = false, children }: { caseId: string; demo?: boolean; children: React.ReactNode }) {
   return (
-    <section className="stage replay-stage" aria-label="3D journey replay">
+    <section className={`stage replay-stage${demo ? ' demo' : ''}`} aria-label="3D journey replay">
       <h1 className="visually-hidden">3D journey replay for {caseId}</h1>
       {children}
     </section>
@@ -42,6 +43,7 @@ function Shell({ caseId, children }: { caseId: string; children: React.ReactNode
 
 export default function Replay() {
   const { caseId = '' } = useParams()
+  const demo = useSearchParams()[0].get('demo') === '1'
   const caseQ = useCase(caseId)
   const journeyQ = useRoadJourney(caseId)
   const model = useMemo(() => (journeyQ.data ? buildModel(journeyQ.data.journey) : null), [journeyQ.data])
@@ -54,7 +56,7 @@ export default function Replay() {
 
   if (message || !model || !journeyQ.data)
     return (
-      <Shell caseId={caseId}>
+      <Shell caseId={caseId} demo={demo}>
         <div className="replay-wait panel">
           {message}
           <Link to="/detector" className="btn btn-ghost btn-sm">
@@ -65,7 +67,7 @@ export default function Replay() {
     )
 
   return (
-    <Shell caseId={caseId}>
+    <Shell caseId={caseId} demo={demo}>
       <ReplayView
         key={caseId}
         caseId={caseId}
@@ -73,6 +75,7 @@ export default function Replay() {
         journey={journeyQ.data.journey}
         roadKm={journeyQ.data.roadKm}
         model={model}
+        demo={demo}
       />
     </Shell>
   )
@@ -89,7 +92,9 @@ function ReplayView({
   journey,
   model,
   roadKm,
+  demo,
 }: {
+  demo: boolean
   caseId: string
   detail: CaseDetail | null
   journey: Journey
@@ -99,6 +104,12 @@ function ReplayView({
   const clock = useMemo<Clock>(() => createClock(model.duration), [model.duration])
   const time = useClockValue(clock)
   const [playing, setPlaying] = useState(false)
+  // Demo mode starts playing on its own once the scene has had a moment to load.
+  useEffect(() => {
+    if (!demo) return
+    const id = window.setTimeout(() => setPlaying(true), 1800)
+    return () => window.clearTimeout(id)
+  }, [demo])
   const [speed, setSpeed] = useState(1)
   const [follow, setFollow] = useState(false)
   const [camera, setCamera] = useState<CameraRequest>({ kind: 'overview', seq: 0 })
@@ -214,13 +225,13 @@ function ReplayView({
         clock={clock}
         follow={follow}
         camera={camera}
-        panelRight={DOCK_WIDTH}
+        panelRight={demo ? 0 : DOCK_WIDTH}
       />
 
       <div className="replay-hud">
         <nav className="crumbs" aria-label="Breadcrumb">
-          <Link to="/detector">&larr; Detector</Link>
-          <Link to={`/cases/${caseId}`}>Case file</Link>
+          <Link to="/detector">&larr; {demo ? 'Exit demo' : 'Detector'}</Link>
+          {demo ? <Link to="/demo">Run again</Link> : <Link to={`/cases/${caseId}`}>Case file</Link>}
         </nav>
         <div className="replay-clock" aria-live="off">
           {formatClock(model.t0, time)}
@@ -233,7 +244,7 @@ function ReplayView({
         )}
       </div>
 
-      <aside className="dock" aria-label="Journey">
+      <aside className="dock" aria-label="Journey" hidden={demo}>
         <div className="panel dock-scroll" ref={dockRef}>
           <div className="panel-head">
             <h2>{detail?.title ?? caseId}</h2>

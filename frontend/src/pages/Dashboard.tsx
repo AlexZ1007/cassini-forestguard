@@ -128,6 +128,13 @@ export default function Dashboard() {
         </span>
       </div>
 
+      <Link to="/demo" className="btn btn-mint btn-sm view-run">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M5 3v10l8-5z" fill="currentColor" />
+        </svg>
+        View run
+      </Link>
+
       <aside className="dock" aria-label="Alerts">
         <div className="panel dock-scroll">
           <div className="panel-head">

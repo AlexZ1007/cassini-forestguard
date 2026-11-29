@@ -36,6 +36,24 @@ def pack_filename(case_id: str, now: datetime | None = None) -> str:
     return f"forestguard-case-{case_id}-{now.strftime('%Y%m%d')}.zip"
 
 
+def build_report_pdf(case_id: str, source: EvidenceSource | None = None,
+                     cfg: Settings | None = None, now: datetime | None = None) -> bytes:
+    """Return just the case report PDF (same content as ``report.pdf`` in the pack)."""
+    source = source or default_source()
+    cfg = cfg or get_settings()
+    now = now or datetime.now(UTC)
+    case = source.case(case_id)
+    if case is None:
+        raise CaseNotFound(case_id)
+    journey = source.journey(case_id)
+    traces = [t for v in case.vehicle_list if (t := source.vehicle_trace(v.vehicle_id)) is not None]
+    radius = cfg.stage2.PERMIT_RADIUS_M
+    imagery, _ = render.imagery_crops(source.run_dir(), case)
+    map_png = render.render_map(case, journey, traces, radius,
+                                route_on_roads=road_router(source.synthetic))
+    return report.build_report(case, journey, traces, cfg, map_png, imagery, now, source.synthetic)
+
+
 def build_evidence_pack(case_id: str, source: EvidenceSource | None = None,
                         cfg: Settings | None = None, now: datetime | None = None) -> bytes:
     """Return the zip bytes. Raises ``CaseNotFound`` for an unknown case.

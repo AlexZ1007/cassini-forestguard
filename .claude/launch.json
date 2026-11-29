@@ -49,7 +49,8 @@
         "--",
         "--port",
         "5174",
-        "--strictPort"
+        "--strictPort",
+        "--bypass-lock"
       ],
       "env": {
         "FORESTGUARD_API": "http://localhost:8002"
@@ -90,6 +91,12 @@
         "FORESTGUARD_API": "http://localhost:8003"
       },
       "port": 5175
+    },
+    {
+      "name": "presentation",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "5190", "--directory", "presentation"],
+      "port": 5190
     },
     {
       "name": "web-revamp",

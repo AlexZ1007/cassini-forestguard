@@ -32,6 +32,22 @@ function ensureLayers(map: MlMap) {
   if (map.getSource('loss')) return
   map.addSource('loss', { type: 'geojson', data: fc([]) })
   map.addSource('routes', { type: 'geojson', data: fc([]) })
+  map.addSource('zones', { type: 'geojson', data: fc([]) })
+  // Centroid dots keep small zones visible when zoomed out (a 3 ha cut is sub-pixel at z7).
+  map.addLayer({
+    id: 'zone-dot',
+    type: 'circle',
+    source: 'zones',
+    maxzoom: 12,
+    paint: {
+      'circle-color': CLASS_COLOR as never,
+      'circle-radius': ['interpolate', ['linear'], ['sqrt', ['get', 'area_ha']], 1.7, 3, 12, 11],
+      'circle-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0.85, 12, 0],
+      'circle-stroke-color': '#0c0e0d',
+      'circle-stroke-width': 1,
+      'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0.9, 12, 0],
+    },
+  })
   map.addLayer({
     id: 'loss-fill',
     type: 'fill',
@@ -75,6 +91,9 @@ function ensureLayers(map: MlMap) {
   })
 }
 
+/** Above this many cases only flagged ones (trucks traced, or selected) get a flag card. */
+const MAX_FLAGS = 12
+
 export default function DetectorMap({
   cases,
   loss,
@@ -114,14 +133,32 @@ export default function DetectorMap({
     [routes, selected],
   )
 
+  const zoneFeatures = useMemo(
+    () =>
+      cases.map((c) => ({
+        type: 'Feature',
+        properties: { case_id: c.id, classification: c.classification, area_ha: c.area_ha },
+        geometry: { type: 'Point', coordinates: c.centroid },
+      })),
+    [cases],
+  )
+  // Cases that get a flag card (the selected case is added in the marker effect).
+  const flagCases = useMemo(
+    () => (cases.length > MAX_FLAGS ? cases.filter((c) => c.vehicles > 0) : cases),
+    [cases],
+  )
+  // Routes load after the cases; when no case has trucks there are none to wait for.
+  const routesSettled = routes.length > 0 || (cases.length > 0 && cases.every((c) => c.vehicles === 0))
+
   // Data layers.
   useEffect(() => {
     if (!map) return
     ensureLayers(map)
     ;(map.getSource('loss') as GeoJSONSource).setData((loss ?? fc([])) as never)
     ;(map.getSource('routes') as GeoJSONSource).setData(fc(routeFeatures))
+    ;(map.getSource('zones') as GeoJSONSource).setData(fc(zoneFeatures))
     const b = boundsOf([loss ?? fc([]), fc(routeFeatures)])
-    if (b && !fitted.current && routes.length) {
+    if (b && !fitted.current && routesSettled && loss) {
       fitted.current = true
       map.fitBounds(b, { padding: fitPadding(map, embedded), maxZoom: 11, duration: 0 })
       // When the panels leave too little room for the padding to be honoured, pull back
@@ -130,7 +167,7 @@ export default function DetectorMap({
       const box = map.getContainer().getBoundingClientRect()
       const r = metrics?.offsetHeight ? metrics.getBoundingClientRect() : null
       for (let i = 0; r && i < 4; i++) {
-        const hidden = cases.some((c) => {
+        const hidden = flagCases.some((c) => {
           const p = map.project(c.centroid)
           return p.x + box.left > r.left - 20 && p.x + box.left < r.right && p.y + box.top > r.top - 150
         })
@@ -138,7 +175,7 @@ export default function DetectorMap({
         map.jumpTo({ zoom: map.getZoom() - 0.5, center: map.unproject([map.getCanvas().clientWidth / 2 - 180, map.getCanvas().clientHeight / 2 + 120]) })
       }
     }
-  }, [map, loss, routeFeatures, routes.length, embedded, cases])
+  }, [map, loss, routeFeatures, zoneFeatures, routesSettled, embedded, flagCases])
 
   // Click a zone polygon to select its case.
   useEffect(() => {
@@ -149,13 +186,17 @@ export default function DetectorMap({
     }
     const enter = () => (map.getCanvas().style.cursor = 'pointer')
     const leave = () => (map.getCanvas().style.cursor = '')
-    map.on('click', 'loss-fill', click)
-    map.on('mouseenter', 'loss-fill', enter)
-    map.on('mouseleave', 'loss-fill', leave)
+    for (const layer of ['loss-fill', 'zone-dot']) {
+      map.on('click', layer, click)
+      map.on('mouseenter', layer, enter)
+      map.on('mouseleave', layer, leave)
+    }
     return () => {
-      map.off('click', 'loss-fill', click)
-      map.off('mouseenter', 'loss-fill', enter)
-      map.off('mouseleave', 'loss-fill', leave)
+      for (const layer of ['loss-fill', 'zone-dot']) {
+        map.off('click', layer, click)
+        map.off('mouseenter', layer, enter)
+        map.off('mouseleave', layer, leave)
+      }
     }
   }, [map])
 
@@ -177,7 +218,9 @@ export default function DetectorMap({
   useEffect(() => {
     if (!map) return
     const markers: Marker[] = []
+    const shown = new Set(flagCases.map((c) => c.id))
     for (const c of cases) {
+      if (!shown.has(c.id) && c.id !== selected) continue
       const node = flagElement(c, (id) => selectRef.current(id))
       node.dataset.active = String(selected === c.id)
       markers.push(new Marker({ element: node, anchor: 'bottom-left', offset: [0, 4] }).setLngLat(c.centroid).addTo(map))
@@ -206,7 +249,7 @@ export default function DetectorMap({
       }
     }
     return () => markers.forEach((m) => m.remove())
-  }, [map, cases, routes, selected])
+  }, [map, cases, flagCases, routes, selected])
 
   // Fly to the selected case.
   useEffect(() => {

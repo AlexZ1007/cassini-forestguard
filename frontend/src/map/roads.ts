@@ -34,6 +34,11 @@ function writeCache(key: string, r: RoadRoute) {
   }
 }
 
+/** Seeds the route cache with a known answer (pre-computed demo data). */
+export function primeRoute(points: [number, number][], road: RoadRoute) {
+  memory.set(keyOf(points), Promise.resolve(road))
+}
+
 /** Fastest driving route through the given [lon, lat] waypoints, or null. */
 export function routeOnRoads(points: [number, number][]): Promise<RoadRoute | null> {
   const key = keyOf(points)

@@ -31,6 +31,12 @@ _AMBER = (255, 193, 88)
 _TRACE = (195, 175, 139)
 _RED = (255, 105, 91)
 _PERMIT = (130, 210, 158)
+# Route colours per truck, matching the /demo map: first truck amber, the truck the timber is
+# reloaded onto after a hand-off in cyan. (glow, core, inner highlight)
+_TRUCK_COLORS = [
+    ((255, 154, 45), _AMBER, (255, 241, 208)),
+    ((47, 168, 255), (127, 212, 255), (225, 245, 255)),
+]
 _ZONE_COLORS = {"illegal": _RED, "partial": (245, 163, 72), "legal": _PERMIT}
 _SMALL_FONT = ImageFont.load_default(size=15)
 _CREDIT_FONT = ImageFont.load_default(size=12)
@@ -265,9 +271,15 @@ def render_map(case: CaseDetail, journey: Journey | None, traces: list[VehicleTr
     terrain = _tile_fetcher(_TERRAIN_URL) if fetch_tile is True and basemap is not None else None
     legs = journey.legs if journey else []
     routes = [[(p.lon, p.lat) for p in leg.path] for leg in legs if len(leg.path) > 1]
-    routed = {leg.vehicle_id for leg in legs if len(leg.path) > 1}
-    routes.extend([(p.lon, p.lat) for p in trace.route] for trace in traces
-                  if trace.vehicle_id not in routed and len(trace.route) > 1)
+    route_vehicles = [leg.vehicle_id for leg in legs if len(leg.path) > 1]
+    routed = set(route_vehicles)
+    for trace in traces:
+        if trace.vehicle_id not in routed and len(trace.route) > 1:
+            routes.append([(p.lon, p.lat) for p in trace.route])
+            route_vehicles.append(trace.vehicle_id)
+    truck_order = list(dict.fromkeys(route_vehicles))
+    route_colors = [_TRUCK_COLORS[min(truck_order.index(v), len(_TRUCK_COLORS) - 1)]
+                    for v in route_vehicles]
     road_routes = [route_on_roads(line[0], line[-1]) if route_on_roads else None for line in routes]
     road_points = (point for route in road_routes if route is not None for point in route.points)
     minx, miny, maxx, maxy = case_bbox(case, journey, traces, radius_m, road_points)
@@ -325,19 +337,22 @@ def render_map(case: CaseDetail, journey: Journey | None, traces: list[VehicleTr
             if all(math.hypot(x - px, y - py) > 14 for px, py, _ in pins):
                 pins.append((x, y, name))
 
-    glow = Image.new("L", img.size)
-    glow_draw = ImageDraw.Draw(glow)
-    for line, road in zip(projected_routes, road_routes, strict=True):
-        if road:
-            glow_draw.line(line, fill=155, width=13, joint="curve")
-    for x, y, _ in pins:
-        glow_draw.ellipse((x - 15, y - 15, x + 15, y + 15), fill=190)
-    img.paste((255, 154, 45), mask=glow.filter(ImageFilter.GaussianBlur(8)))
+    for i, (glow_color, _, _) in enumerate(_TRUCK_COLORS):
+        glow = Image.new("L", img.size)
+        glow_draw = ImageDraw.Draw(glow)
+        for line, road, colors in zip(projected_routes, road_routes, route_colors, strict=True):
+            if road and colors is _TRUCK_COLORS[i]:
+                glow_draw.line(line, fill=155, width=13, joint="curve")
+        if i == 0:
+            for x, y, _ in pins:
+                glow_draw.ellipse((x - 15, y - 15, x + 15, y + 15), fill=190)
+        img.paste(glow_color, mask=glow.filter(ImageFilter.GaussianBlur(8)))
 
-    for line, road in zip(projected_routes, road_routes, strict=True):
+    drawn = zip(projected_routes, road_routes, route_colors, strict=True)
+    for line, road, (_, core, inner) in drawn:
         if road:
-            draw.line(line, fill=_AMBER, width=5, joint="curve")
-            draw.line(line, fill=(255, 241, 208), width=2, joint="curve")
+            draw.line(line, fill=core, width=5, joint="curve")
+            draw.line(line, fill=inner, width=2, joint="curve")
         else:
             draw.line(line, fill=_TRACE, width=3, joint="curve")
     for trace in traces:
@@ -384,7 +399,14 @@ def render_map(case: CaseDetail, journey: Journey | None, traces: list[VehicleTr
     draw.line((0, _PLOT_HEIGHT, W, _PLOT_HEIGHT), fill=(65, 69, 65))
     legend = [("Loss area", zone_color)]
     if any(road_routes):
-        legend.append(("Estimated road route", _AMBER))
+        pairs = zip(route_vehicles, road_routes, strict=True)
+        road_trucks = list(dict.fromkeys(v for v, r in pairs if r))
+        if len(road_trucks) > 1:
+            for v in road_trucks[:len(_TRUCK_COLORS)]:
+                color = _TRUCK_COLORS[min(truck_order.index(v), len(_TRUCK_COLORS) - 1)][1]
+                legend.append((f"Road route, {v}", color))
+        else:
+            legend.append(("Estimated road route", _AMBER))
         credits.append("OSRM / © OpenStreetMap contributors · osm.org/fixthemap")
     if any(road is None for road in road_routes):
         legend.append(("Recorded path", _TRACE))

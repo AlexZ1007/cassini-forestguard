@@ -10,6 +10,8 @@ import TruckView from './pages/TruckView'
 
 const Replay = lazy(() => import('./pages/Replay'))
 const Predictor = lazy(() => import('./pages/Predictor'))
+const DemoRun = lazy(() => import('./pages/DemoRun'))
+const PredictorDemoPage = lazy(() => import('./pages/PredictorDemoPage'))
 
 function ApiBadge() {
   const health = useQuery({ queryKey: ['health'], queryFn: api.health, retry: false })
@@ -43,8 +45,10 @@ function AppBar() {
 const Fallback = ({ what }: { what: string }) => <p className="status page-pad">Loading {what}…</p>
 
 export default function App() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const landing = pathname === '/'
+  // Demo screens run full-bleed, without the app bar.
+  const demo = pathname.startsWith('/demo') || new URLSearchParams(search).get('demo') === '1'
 
   useEffect(() => {
     document.documentElement.dataset.surface = landing ? 'light' : 'dark'
@@ -59,11 +63,27 @@ export default function App() {
       <a className="skip-link" href="#content">
         Skip to content
       </a>
-      {!landing && <AppBar />}
+      {!landing && !demo && <AppBar />}
       <main id="content">
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/detector" element={<Dashboard />} />
+          <Route
+            path="/demo"
+            element={
+              <Suspense fallback={<Fallback what="demo" />}>
+                <DemoRun />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/demo/predictor"
+            element={
+              <Suspense fallback={<Fallback what="demo" />}>
+                <PredictorDemoPage />
+              </Suspense>
+            }
+          />
           <Route
             path="/predictor"
             element={

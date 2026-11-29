@@ -1,0 +1,84 @@
+/* Predictor: score badge in the ranked list, plus demo-only reveal animations. */
+.zone-end {
+  grid-row: 1 / span 3;
+  grid-column: 3;
+  display: grid;
+  justify-items: end;
+  align-content: center;
+  gap: 2px;
+}
+.zone-end .zone-total {
+  grid-row: auto;
+  grid-column: auto;
+}
+.zone-pts {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.zone-pts b {
+  font-size: 1.5rem;
+  font-weight: 300;
+  line-height: 1;
+}
+.zone-pts small {
+  font-size: 0.7rem;
+  color: var(--text-3);
+}
+
+.zone-in {
+  animation: zone-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes zone-in {
+  from {
+    opacity: 0;
+    transform: translateX(26px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.dock .panel-head,
+.dock .warnings {
+  animation: zone-fade 0.5s ease both;
+}
+@keyframes zone-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.zone-rank.pop {
+  animation: rank-pop 0.5s ease-out both;
+}
+/* Opacity only: MapLibre positions the marker element with its own transform. */
+@keyframes rank-pop {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zone-in,
+  .zone-rank.pop,
+  .dock .panel-head,
+  .dock .warnings {
+    animation: none;
+  }
+}
+
+/* Demo map: hidden until its first frame is fully drawn, then faded in (no tile flicker). */
+.pred-map-fade {
+  opacity: 0;
+  transition: opacity 700ms ease;
+}
+.pred-map-fade.ready {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pred-map-fade {
+    transition: none;
+  }
+}

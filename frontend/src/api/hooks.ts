@@ -14,7 +14,7 @@ export const useJourney = (id: string) =>
   useQuery({ queryKey: ['case', id, 'journey'], queryFn: () => api.journey(id) })
 
 /** A case's journey with every leg re-drawn on the OpenStreetMap road network. */
-const roadJourneyQuery = (id: string) => ({
+export const roadJourneyQuery = (id: string) => ({
   queryKey: ['case', id, 'journey', 'roads'],
   queryFn: async () => snapJourney(await api.journey(id)),
   staleTime: Infinity,
